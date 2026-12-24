@@ -115,10 +115,29 @@ const actions = {
     aiNo: () => setAi(false)
 }
 
+// clicking the pet can take the keyboard away from the editor, so give it back
+const giveBack = () => {
+    if (app.isActive() && !dashboard.isFocused()) {
+        reader.ask('back')
+    }
+}
+
 const listen = () => {
-    ipcMain.on('pet:touchable', (event, state) => setTouchable(state))
+    ipcMain.on('pet:touchable', (event, state) => {
+        setTouchable(state)
+        if (!state) {
+            giveBack()
+        }
+    })
     ipcMain.on('pet:menu', () => buildMenu().popup({ window: pet }))
-    ipcMain.on('pet:choose', (event, name) => actions[name] && actions[name]())
+    ipcMain.on('pet:choose', (event, name) => {
+        if (name !== 'dashboard' && name !== 'teach') {
+            giveBack()
+        }
+        if (actions[name]) {
+            actions[name]()
+        }
+    })
     ipcMain.on('pointer:done', closePointer)
 
     ipcMain.handle('dash:state', () => dashboard.getState())
@@ -169,7 +188,8 @@ const listen = () => {
 }
 
 registerScheme()
-if (!app.requestSingleInstanceLock()) {
+// a check runs next to the real app without disturbing it
+if (!process.env.PET_CHECK && !app.requestSingleInstanceLock()) {
     app.quit()
 }
 app.setActivationPolicy('accessory')

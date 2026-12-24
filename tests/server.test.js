@@ -213,6 +213,14 @@ test('the hint check', () => {
     assert.ok(checkHint({ question: 'With [3, 3] and target 6, what comes back?', line: 1 }, data).ok)
     assert.ok(!checkHint({ question: 'What is in nums[i] now?', line: 1 }, data).ok)
     assert.ok(!checkHint({ question: 'Why does changing the list later change the saved ones?', line: 1 }, data).ok)
+    // what the person saw: "line nine", when the code was on line three
+    const say = (question, line, extra = {}) => checkHint({ question, line }, { ...data, ...extra })
+    assert.strictEqual(say('What does the loop on line three look at?', 3).text, 'What does the loop on this line look at?')
+    assert.strictEqual(say('Line 2 runs how often?', 2).text, 'This line runs how often?')
+    assert.ok(!say('What does the loop on line nine look at?', 3).ok)
+    const avoid = ['What should the function return when it finds two numbers that add up to the target?']
+    assert.ok(!say('What should the function return when it finds two positions whose values add up to the target?', 1, { avoid }).ok)
+    assert.ok(say('For the number 7, what are you hoping to find?', 1, { avoid }).ok)
     // already using a dictionary in your code counts as knowing it
     assert.ok(checkHint({ question: 'What does your dictionary remember?', line: 1 }, { known: [], code: 'seen = {}' }).ok)
 })

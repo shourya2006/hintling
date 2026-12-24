@@ -37,6 +37,7 @@ const isDark = () => {
 }
 
 const openDashboard = (view = 'map', quiet = false) => {
+    hidePointer()
     if (win && !win.isDestroyed()) {
         win.show()
         win.focus()
@@ -118,5 +119,6 @@ const toScreen = (spot) => {
 }
 
 const isOpen = () => win !== null && !win.isDestroyed()
+const isFocused = () => isOpen() && win.isFocused()
 
-module.exports = { openDashboard, getState, getSolution, getLineHint, getLesson, openVideo, toScreen, send, isOpen }
+module.exports = { openDashboard, getState, getSolution, getLineHint, getLesson, openVideo, toScreen, send, isOpen, isFocused }

@@ -8,6 +8,8 @@
 //   peek              has the window changed since the last peek?
 //   zoom x y w h      read one part of the last picture again, twice as big
 //   picture <file>    read a saved picture instead, for testing
+//   front             which app the person is working in, even right after clicking the pet
+//   back              give the keyboard back to that app
 //   warm              load the text reader early, because the first use is slow
 //   allowed | ask     check or ask for Screen Recording permission
 //   quit
@@ -77,8 +79,37 @@ func readText(_ image: CGImage) throws -> [String: Any] {
     return ["width": width, "height": height, "words": words]
 }
 
+// clicking the pet can bring its own app to the front, but the person is still
+// working in the window behind it, so that one counts as the front
+let owner = getppid()
+
+func findFrontApp() -> NSRunningApplication? {
+    let front = NSWorkspace.shared.frontmostApplication
+    guard front?.processIdentifier == owner else { return front }
+
+    // from front to back. The pet itself floats on a higher layer
+    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+    for window in windows {
+        guard window[kCGWindowLayer as String] as? Int == 0,
+              (window[kCGWindowAlpha as String] as? Double ?? 1) > 0,
+              let box = window[kCGWindowBounds as String] as? [String: Double],
+              (box["Width"] ?? 0) > 300, (box["Height"] ?? 0) > 200,
+              let pid = window[kCGWindowOwnerPID as String] as? pid_t else { continue }
+        return NSRunningApplication(processIdentifier: pid)
+    }
+    return front
+}
+
+func giveBack() {
+    let app = findFrontApp()
+    if NSWorkspace.shared.frontmostApplication?.processIdentifier == owner && app?.processIdentifier != owner {
+        app?.activate(options: [])
+    }
+    send(["type": "app-behind", "app": app?.bundleIdentifier ?? ""])
+}
+
 func findFrontWindow() async throws -> (NSRunningApplication, SCWindow)? {
-    guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+    guard let app = findFrontApp() else { return nil }
     let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
     // the biggest normal window of the app in front
     let window = content.windows
@@ -163,8 +194,12 @@ func readFrontWindow() async {
     }
 }
 
+// going to the pet and back is not a change of app
+var lastApp: pid_t = 0
+
 func sendApp(_ app: NSRunningApplication?) {
-    guard let app else { return }
+    guard let app, app.processIdentifier != owner, app.processIdentifier != lastApp else { return }
+    lastApp = app.processIdentifier
     send(["type": "app", "app": app.bundleIdentifier ?? "", "name": app.localizedName ?? ""])
 }
 
@@ -217,6 +252,8 @@ Thread.detachNewThread {
         case "peek": runNow(peek)
         case "zoom": zoom(rest.split(separator: " ").compactMap { Double($0) })
         case "picture": readPicture(rest)
+        case "front": send(["type": "app-behind", "app": findFrontApp()?.bundleIdentifier ?? ""])
+        case "back": giveBack()
         case "warm": warmUp()
         case "allowed": send(["type": "allowed", "allowed": CGPreflightScreenCaptureAccess()])
         case "ask": send(["type": "allowed", "allowed": CGRequestScreenCaptureAccess()])

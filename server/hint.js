@@ -8,13 +8,13 @@ const CHECK_LIMIT = 6000
 
 const RULES = `Rules for the questions:
 - The best question gives a tiny concrete input and asks what the code does with it. For example: "Say the list is just 4 and 2. What is in the total after the first turn?"
-- If the code is unfinished, give a tiny example and ask how they would do the next step by hand.
+- If the code is unfinished, ask what they are looking for at one item of a tiny example, or what they would want to remember from it. Never ask what the function gives back or what an import does.
 - Never ask why the code does something wrong, or whether it ever does the right thing. That tells them the mistake.
 - Never say what is wrong, what is missing or what to change. Do not ask what something "should" be, and do not offer the fix as a choice.
 - At most 20 words, ending with a question mark. Use words a 12 year old knows, and ask one thing only.
 - Say list, box, turn, "what comes back" and "look at". Never say iterate, evaluate, condition, initialize, assign, invoke, execute, index range or reference.
 - The facts in it must be true for this code.
-- A small example list like [4, 2] is fine. Apart from that, never write code, brackets or symbols from the code. Say "the inner loop" or "line 3" instead. Never use backticks, and never name the algorithm that solves it.
+- A small example list like [4, 2] is fine. Apart from that, never write code, brackets or symbols from the code. Say "the inner loop" or "this line" instead. Never say a line number, because the line is pointed at. Never use backticks, and never name the algorithm that solves it.
 - Only use ideas from the list of topics the student knows. If a faster way needs an unknown topic, help them finish the way they are on, or count how much work it does.
 - The code was read from a picture, so single characters can be wrong. Never say there is a typo or a wrong symbol.
 - "line" is the number of the code line the question is about, or 0 if it is about the whole idea.
@@ -246,7 +246,8 @@ const makeHint = async (body) => {
         }
 
         const plan = readJson(text)
-        const rules = { ...data }
+        // an easier version may look like the one before it
+        const rules = { ...data, avoid: data.simpler ? [] : data.avoid }
         if (isFaster) {
             if (process.env.SHOW_REASONS) {
                 console.log('   faster:', plan.isBest, plan.topic, '|', plan.now, '|', plan.better, '|', plan.step)

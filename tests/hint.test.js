@@ -53,3 +53,17 @@ test('the way to a faster answer without AI: a hint, a topic to learn, or nothin
     assert.match(getFasterHint({ ...seen, problem: 'Something else' }, []).text, /already seen/)
     assert.strictEqual(getFasterHint({ ...seen, code: 'for a in x:\n    b += a' }, []), null)
 })
+
+// the buttons above the code on LeetCode have letters as wide as the code
+test('the toolbar above the code is not read as code', () => {
+    const { readScreen } = require('../engine/screen')
+    const word = (text, x, y, w, h = 17) => ({ text, x, y, w, h })
+    const words = [
+        word('Submit', 980, 186, 64), word('Premium', 1887, 183, 78), word('Python3 v', 698, 285, 99), word('• Auto', 817, 284, 64),
+        word('class Solution:', 756, 331, 157), word('def twoSum(self, nums, target):', 797, 357, 324), word('from collections', 840, 384, 172),
+        word('import Counter', 1012, 384, 151), word('hash =', 837, 410, 64), word('Saved', 701, 1191, 49)
+    ]
+    const seen = readScreen({ app: 'company.thebrowser.dia', title: 'Two Sum - LeetCode', words, width: 2000, height: 1255, frame: { x: 0, y: 0, w: 1000, h: 628 } })
+    assert.deepStrictEqual(seen.code.split('\n').map((ele) => ele.trim()), ['class Solution:', 'def twoSum(self, nums, target):', 'from collections import Counter', 'hash ='])
+    assert.ok(Math.abs(seen.spots[2].y - 192) < 4)
+})

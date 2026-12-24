@@ -115,6 +115,10 @@ const frameFromNumbers = (words) => {
 const STARTS = /^(class|def|for|while|if|elif|else|return|import|from|const|let|var|function|public|private|int|bool|void|vector|using|print|console|auto|string)\b|^#include|^[}\])]/
 const looksLikeCode = (text) => STARTS.test(text) && (/[=()[\]{};:<>]/.test(text) || /^(class|import|from|using|return) /.test(text))
 
+// buttons above the code, such as Submit, can have letters of the same width
+const canBeCode = (text) => looksLikeCode(text) || /^(else|pass|break|continue)\b/.test(text) ||
+    /^[\w#"'@([{\])}/*]/.test(text) && /[=()[\]{}:;]|\+\+|--/.test(text)
+
 // many editors have line numbers that are too faint to read. But every letter of code
 // has the same width, and the lines sit at equal steps, so the code can be found by that
 const frameFromRows = (words) => {
@@ -148,6 +152,9 @@ const frameFromRows = (words) => {
     }
 
     const rows = best.map((word) => ({ ...word, mid: word.y + word.h / 2 })).sort((a, b) => a.mid - b.mid)
+    while (!canBeCode(rows[0].text)) {
+        rows.shift()
+    }
     const tall = middle(rows.map((word) => word.h))
     const gaps = []
     for (let i = 1; i < rows.length; i++) {
