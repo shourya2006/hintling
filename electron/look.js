@@ -1,6 +1,6 @@
 const { showMood } = require('./pet')
 const { pointAt } = require('./pointer')
-const { helpWith } = require('./helper')
+const { helpWith, HINT_BUTTONS } = require('./helper')
 
 const createLook = (reader) => {
     let looking = false
@@ -31,7 +31,7 @@ const createLook = (reader) => {
             }
 
             await helpWith(seen, ({ text, line }) => {
-                showMood('asking', text)
+                showMood('asking', text, HINT_BUTTONS)
                 if (line !== -1 && seen.spots[line]) {
                     pointAt(seen.spots[line])
                 }

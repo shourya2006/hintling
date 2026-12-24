@@ -3,10 +3,10 @@ const path = require('path')
 const { page } = require('./files')
 
 const WIDTH = 280
-const HEIGHT = 420
+const HEIGHT = 520
 const GAP = 6
 const PET_X = 140
-const PET_Y = 290
+const PET_Y = 390
 
 let win = null
 let timers = []

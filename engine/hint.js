@@ -64,7 +64,7 @@ const findMistakes = (code) => {
             const uses = (name) => new RegExp(`\\w\\s?\\[\\s?${name}\\s?\\]`).test(rest)
             const isChecked = new RegExp(`\\b${a[1]}\\b ?(!=|==|<|>) ?\\b${b[1]}\\b|\\b${b[1]}\\b ?(!=|==|<|>) ?\\b${a[1]}\\b`).test(rest)
             if (uses(a[1]) && uses(b[1]) && !isChecked) {
-                ans.push({ text: 'What happens here when both loops are standing on the same number?', line })
+                ans.push({ text: `Say ${a[1]} and ${b[1]} are both 0. Which two numbers does your code look at?`, line })
             }
         })
     }
@@ -125,14 +125,14 @@ const getHints = (seen, known) => {
 
     if (!problem) {
         if (line !== -1) {
-            ans.push({ text: 'This loop runs inside another one. Do you need to start it again every time?', line })
+            ans.push({ text: 'This loop starts again on every turn. What does it look at that you have already seen?', line })
         }
         return ans
     }
 
     const { solution } = pickSolution(problem, known)
     if (line !== -1 && solution && !isSlow(solution.time)) {
-        ans.push({ text: `This loop runs inside another one. ${problem.hints[1]}`, line })
+        ans.push({ text: `This loop starts again on every turn. ${problem.hints[1]}`, line })
     } else if (line !== -1 && result === null) {
         ans.push({ text: 'This is a good way with what you know. What should happen inside this loop?', line })
     }
@@ -140,6 +140,24 @@ const getHints = (seen, known) => {
         problem.hints.forEach((text) => ans.push({ text, line: -1 }))
     }
     return ans
+}
+
+// for code that works but is slow: a hint, the topic a faster way needs, or null.
+// Without running it, a loop inside a loop is the only slow part that can be seen
+const getFasterHint = ({ code, problem: name }, known) => {
+    const line = findInnerLoop(code)
+    if (line === -1) {
+        return null
+    }
+    const problem = findProblem(name)
+    const { solution, learn } = problem ? pickSolution(problem, known) : {}
+    if (solution && !isSlow(solution.time)) {
+        return { text: `This loop starts again on every turn. ${problem.hints[1]}`, line }
+    }
+    if (learn) {
+        return { needs: learn.id }
+    }
+    return { text: 'This loop starts again on every turn. What does it look at that you have already seen?', line }
 }
 
 const giveHint = (seen, known) => getHints(seen, known)[0] || { text: describe(seen), line: -1 }
@@ -155,4 +173,4 @@ const findChange = (before, after) => {
     return after.split('\n').findIndex((line, i) => line.trim() !== '' && !sameCode(line, a[i]))
 }
 
-module.exports = { getHints, giveHint, describe, findInnerLoop, findMistakes, findProblem, hasStarted, sameCode, findChange }
+module.exports = { getHints, getFasterHint, giveHint, describe, findInnerLoop, findMistakes, findProblem, hasStarted, sameCode, findChange }

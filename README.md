@@ -13,6 +13,8 @@ Hintling is a small furry pet that sits in the corner of your Mac and helps you 
 - **Gives hints as questions.** Written hints come first. An AI can help after that, if you agree to send your code.
 - **Keeps solutions inside what you know.** Two people can get two different, correct answers to the same problem. If a faster way needs a new topic, it names that topic.
 - **Teaches what you don't know.** There are short lessons and quick tests for 27 topics.
+- **Finds the mistake before it asks.** The AI works out what goes wrong first, and any question that gives it away is thrown out.
+- **Helps you go faster.** Once your code is accepted, it offers to lead you to a faster way, one question at a time, with only the topics you know.
 - **Remembers how it went.** History shows each question, the hints it gave, and whether you solved it or saw the answer.
 - **Has its own practice page.** Five problems with a Python editor that works without internet.
 

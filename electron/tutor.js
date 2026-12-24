@@ -25,19 +25,22 @@ const findService = async () => {
     }
 }
 
-const askHint = async ({ code, problem, language, result }, known) => {
+const askHint = async ({ code, problem, language, result, avoid, simpler, goal, step }, known) => {
     const { code: appCode = '' } = readSettings()
     try {
         const res = await fetch(findUrl(), {
             method: 'POST',
             headers: { 'content-type': 'application/json', 'x-app-code': appCode },
-            body: JSON.stringify({ code, problem, language, result, known }),
+            body: JSON.stringify({ code, problem, language, result, known, avoid, simpler, goal, step }),
             signal: AbortSignal.timeout(LIMIT)
         })
         if (!res.ok) {
             return null
         }
-        const { text, line } = await res.json()
+        const { text, line, done, needs } = await res.json()
+        if (done === true || typeof needs === 'string') {
+            return { done, needs }
+        }
         return typeof text === 'string' ? { text, line: Number.isInteger(line) ? line : -1 } : null
     } catch (err) {
         return null

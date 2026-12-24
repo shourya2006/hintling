@@ -18,7 +18,7 @@ const problems = [
         ],
         hints: [
             'Pick one number. Which other number would you need to reach the target?',
-            'You keep searching the list for that other number. Could you make that search shorter?'
+            'Say you saw a 4 earlier. How could you know that later, without looking through the list again?'
         ],
         solutions: [
             {

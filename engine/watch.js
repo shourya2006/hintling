@@ -4,11 +4,11 @@ const { findMistakes, hasStarted, sameCode, findProblem } = require('./hint')
 
 const SECOND = 1000
 const TIMES = {
-    start: 300 * SECOND,
-    idle: 120 * SECOND,
-    pause: 12 * SECOND,
-    gap: 120 * SECOND,
-    spotGap: 40 * SECOND
+    start: 120 * SECOND,
+    idle: 60 * SECOND,
+    pause: 8 * SECOND,
+    gap: 60 * SECOND,
+    spotGap: 30 * SECOND
 }
 
 const createWatch = () => {
@@ -18,7 +18,7 @@ const createWatch = () => {
     const open = (key, seen, now) => {
         curr = {
             key, code: seen.code || '', result: seen.result, openedAt: now, changedAt: now,
-            fails: 0, refused: 0, lastOffer: -Infinity, told: new Set(), won: false
+            fails: 0, refused: 0, lastOffer: -Infinity, told: new Set(), won: false, failedCode: null
         }
     }
 
@@ -62,8 +62,13 @@ const createWatch = () => {
                 curr.won = true
                 return { type: 'accepted' }
             }
+            if (seen.result === 'samples passed') {
+                return { type: 'samples' }
+            }
             if (seen.result) {
                 curr.fails += 1
+                curr.won = false
+                curr.failedCode = curr.code
                 // after two "not now", only speak on every third failure
                 if (curr.refused < 2 || curr.fails % 3 === 0) {
                     return offer('failed', now, { result: seen.result, fails: curr.fails })
@@ -89,6 +94,11 @@ const createWatch = () => {
                 curr.told.add(found.text)
                 return offer('spotted', now, { line: found.line })
             }
+        }
+        // the same failure can stay on the screen, so a changed code is the sign of a new try
+        if (curr.failedCode !== null && !sameCode(curr.failedCode, curr.code) && quiet >= TIMES.pause && sinceOffer >= TIMES.spotGap) {
+            curr.failedCode = curr.code
+            return offer('edited', now)
         }
         if (sinceOffer < TIMES.gap) {
             return null
@@ -116,7 +126,18 @@ const createWatch = () => {
         }
     }
 
-    return { feed, refuse, accept }
+    // the code works, but they want a faster way, so keep following along
+    const goFaster = (now) => {
+        if (curr && curr.won) {
+            curr.won = false
+            curr.refused = 0
+            curr.failedCode = curr.code
+            curr.changedAt = now
+            curr.lastOffer = now
+        }
+    }
+
+    return { feed, refuse, accept, goFaster }
 }
 
 module.exports = { createWatch, TIMES }

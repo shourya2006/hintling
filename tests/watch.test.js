@@ -1,5 +1,6 @@
 const { test } = require('node:test')
 const assert = require('node:assert')
+const { findResult } = require('../engine/screen')
 const { createWatch } = require('../engine/watch')
 const { getHints, findMistakes, hasStarted, sameCode, findChange } = require('../engine/hint')
 
@@ -18,7 +19,7 @@ test('an empty function has not started, real code has', () => {
 
 test('points at the loop that starts from the same place, and not after it is fixed', () => {
     const [found] = findMistakes(BUGGY)
-    assert.match(found.text, /same number/)
+    assert.match(found.text, /are both 0/)
     assert.strictEqual(found.line, 3)
     assert.deepStrictEqual(findMistakes(FIXED), [])
     assert.deepStrictEqual(findMistakes(BUGGY.replace('if nums[i]', 'if i != j and nums[i]')), [])
@@ -89,4 +90,40 @@ test('says one thing in a contest, then nothing at all', () => {
 test('a misread symbol is not a change', () => {
     assert.ok(sameCode(BUGGY, BUGGY.replace('] = target', '] == target')))
     assert.strictEqual(findChange(BUGGY, FIXED), 3)
+})
+
+test('a new try after a failure is noticed, even when the old result stays on the screen', () => {
+    const watch = createWatch()
+    watch.feed(screen(BUGGY, null), 0)
+    assert.strictEqual(watch.feed(screen(BUGGY, 'wrong answer'), 5000).type, 'failed')
+    assert.strictEqual(watch.feed(screen(FIXED, 'wrong answer'), 30000).type, 'changed')
+    assert.strictEqual(watch.feed(screen(FIXED, 'wrong answer'), 40000).type, 'edited')
+    assert.strictEqual(watch.feed(screen(FIXED, 'wrong answer'), 75000), null)
+})
+
+test('passing only the samples is not the same as solving it', () => {
+    const watch = createWatch()
+    watch.feed(screen(FIXED), 0)
+    assert.strictEqual(watch.feed(screen(FIXED, 'samples passed'), 5000).type, 'samples')
+    assert.strictEqual(watch.feed(screen(FIXED, 'accepted'), 9000).type, 'accepted')
+})
+
+test('LeetCode shows "Accepted" in places that do not mean solved', () => {
+    assert.strictEqual(findResult('Accepted\n17.9M/31.2M\nAcceptance Rate\n57.4%', 'LeetCode'), null)
+    assert.strictEqual(findResult('Accepted 17,912,004/31.2M', 'LeetCode'), null)
+    assert.strictEqual(findResult('Accepted\nRuntime: 0 ms\nCase 1', 'LeetCode'), 'samples passed')
+    assert.strictEqual(findResult('Accepted\n63 / 63 testcases passed', 'LeetCode'), 'accepted')
+    assert.strictEqual(findResult('Wrong Answer\n12 / 63 testcases passed', 'LeetCode'), 'wrong answer')
+    assert.strictEqual(findResult('Accepted', 'Codeforces'), 'accepted')
+})
+
+test('keeps following along when they want a faster way', () => {
+    const watch = createWatch()
+    watch.feed(screen(BUGGY), 0)
+    assert.strictEqual(watch.feed(screen(BUGGY, 'accepted'), 5000).type, 'accepted')
+    watch.goFaster(10000)
+    assert.strictEqual(watch.feed(screen(FIXED, 'accepted'), 50000).type, 'changed')
+    assert.strictEqual(watch.feed(screen(FIXED, 'accepted'), 60000).type, 'edited')
+    assert.strictEqual(watch.feed(screen(FIXED, null), 65000), null)
+    assert.strictEqual(watch.feed(screen(FIXED, 'accepted'), 70000).type, 'accepted')
 })

@@ -131,7 +131,16 @@ const showView = (name) => {
 
 tabs.forEach((tab) => tab.addEventListener('click', () => showView(tab.dataset.view)))
 document.getElementById('leave').addEventListener('click', () => showView('map'))
-window.dash.onView((view) => showView(view))
+// a place is the name of a view, or learn/hashing for one lesson
+const goTo = (place) => {
+    const [view, id] = place.split('/')
+    if (view === 'learn' && id) {
+        return openLesson(id, false)
+    }
+    showView(view)
+}
+
+window.dash.onView(goTo)
 window.dash.onHint(() => {
     showView('practice')
     practice.giveHint()
@@ -141,7 +150,7 @@ const start = async () => {
     state = await window.dash.getState()
     startTheme(state.theme)
     await document.fonts.ready
-    showView(location.hash.slice(1))
+    goTo(location.hash.slice(1))
     render()
 }
 

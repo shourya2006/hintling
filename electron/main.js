@@ -9,7 +9,7 @@ const { createWatcher } = require('./watcher')
 const dashboard = require('./dashboard')
 const profile = require('./profile')
 const history = require('./history')
-const { helpWith, answerAi } = require('./helper')
+const { helpWith, makeSimpler, remember, getLast, getLesson, offerFaster, startFaster, stopFaster, answerAi, HINT_BUTTONS } = require('./helper')
 const { findApp } = require('../engine/editors')
 
 const HELPER = path.join(__dirname, '../dist/native/reader').replace('app.asar', 'app.asar.unpacked')
@@ -64,7 +64,9 @@ const onApp = ({ app: bundle }) => {
     showMood('watching', `${name}? Good, I can help you here.`)
 }
 
-const onRun = ({ title, passed, total, fails, error, spot }) => {
+const sendHint = (hint) => dashboard.send('dash:aiHint', hint)
+
+const onRun = ({ title, code, passed, total, fails, error, spot }) => {
     if (error) {
         showMood('worried', error)
         if (spot) {
@@ -75,7 +77,7 @@ const onRun = ({ title, passed, total, fails, error, spot }) => {
     hidePointer()
     if (passed === total) {
         history.record({ type: 'solved', place: 'Practice', problem: title })
-        showMood('happy', 'Every test passes! Well done.')
+        offerFaster({ place: 'Practice', problem: title, language: 'Python', code, result: null }, sendHint)
     } else if (fails >= 3) {
         showMood('worried', "That's three tries. Want a nudge?", [['Yes, a hint', 'hint'], ['Not now', 'close']])
     } else {
@@ -83,7 +85,24 @@ const onRun = ({ title, passed, total, fails, error, spot }) => {
     }
 }
 
+// in the dashboard the code is already known, elsewhere the screen is read again
+const giveAnother = () => {
+    const last = getLast()
+    if (last && last.seen.place === 'Practice') {
+        return helpWith({ ...last.seen, onlyAi: true }, last.show)
+    }
+    look()
+}
+
 const actions = {
+    simpler: makeSimpler,
+    faster: () => {
+        watcher.goFaster()
+        startFaster()
+    },
+    enough: stopFaster,
+    teach: () => dashboard.openDashboard(`learn/${getLesson()}`),
+    another: giveAnother,
     look: () => look(),
     dashboard: () => dashboard.openDashboard(),
     hint: () => dashboard.send('dash:hint'),
@@ -125,7 +144,7 @@ const listen = () => {
         const problem = dashboard.getState().problems.find((ele) => ele.id === id)
         if (problem) {
             const seen = { place: 'Practice', problem: problem.title, language: 'Python', code, result: null, onlyAi: true }
-            helpWith(seen, (hint) => dashboard.send('dash:aiHint', hint))
+            helpWith(seen, sendHint)
         }
     })
     ipcMain.on('dash:code', (event, id, code) => profile.saveCode(id, code))
@@ -137,8 +156,12 @@ const listen = () => {
     })
     ipcMain.on('dash:video', (event, id) => dashboard.openVideo(id))
     ipcMain.on('dash:run', (event, data) => onRun(data))
-    ipcMain.on('dash:say', (event, { mood, text, spot }) => {
-        showMood(mood, text)
+    ipcMain.on('dash:say', (event, { mood, text, spot, hint }) => {
+        if (hint) {
+            const seen = { place: 'Practice', problem: hint.problem, language: 'Python', code: hint.code, result: null }
+            remember(seen, sendHint, { text, line: hint.line })
+        }
+        showMood(mood, text, hint ? HINT_BUTTONS : [])
         if (spot) {
             pointAt(dashboard.toScreen(spot))
         }

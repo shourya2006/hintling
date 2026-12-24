@@ -25,12 +25,14 @@ export const createHistory = ({ onOpen }) => {
     let when = 'today'
     let lst = []
 
-    const drawOutcome = ({ outcome, hints }) => {
+    const drawOutcome = ({ outcome, hints, solvedAt }) => {
         const [text, className, path, color] = OUTCOMES[outcome]
         const box = make('div', '', `outcome ${className}`)
         const svg = newSvg('tick')
         svg.append(pen(svg).path(path, { seed: 3, roughness: 0.8, strokeWidth: 1.9, stroke: color }))
-        const label = outcome === 'hints' ? `Solved with ${hints.length} hint${hints.length === 1 ? '' : 's'}` : text
+        // hints for making it faster came after it was solved
+        const count = hints.filter((ele) => ele.at <= solvedAt).length
+        const label = outcome === 'hints' ? `Solved with ${count} hint${count === 1 ? '' : 's'}` : text
         box.append(svg, make('span', label))
         return box
     }
@@ -46,8 +48,11 @@ export const createHistory = ({ onOpen }) => {
 
         if (entry.hints.length) {
             const hints = make('ol', '', 'hints')
-            entry.hints.forEach(({ text, from }) => {
+            entry.hints.forEach(({ text, from, goal }) => {
                 const item = make('li', text)
+                if (goal === 'faster') {
+                    item.append(make('span', ' to go faster', 'from'))
+                }
                 if (from === 'ai') {
                     item.append(make('span', ' AI', 'from'))
                 }

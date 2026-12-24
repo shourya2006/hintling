@@ -53,7 +53,7 @@ const say = (text, buttons = [], quiet = false) => {
         return
     }
     character.speak(text)
-    hideTimer = setTimeout(close, buttons.length ? 12000 : 4000 + text.length * 60)
+    hideTimer = setTimeout(close, buttons.length ? 12000 + text.length * 60 : 4000 + text.length * 60)
 }
 
 document.fonts.ready.then(redraw)

@@ -17,7 +17,7 @@ test('the same code gets a different hint, based on what you know', () => {
     const first = giveHint(seen, setKnown([], 'arrays', true))
     const second = giveHint(seen, setKnown([], 'hashing', true))
     assert.match(first.text, /good way with what you know/)
-    assert.match(second.text, /make that search shorter/)
+    assert.match(second.text, /without looking through the list again/)
     assert.strictEqual(second.line, 2)
 })
 
@@ -43,4 +43,13 @@ test('knows editors, browsers and coding sites', () => {
     assert.strictEqual(findApp('com.apple.Music').kind, 'other')
     assert.strictEqual(findSite('Playground', 'my.newtonschool.co/playground/code/x'), 'Newton School')
     assert.strictEqual(findSite('Cat videos', 'youtube.com'), null)
+})
+
+test('the way to a faster answer without AI: a hint, a topic to learn, or nothing', () => {
+    const { getFasterHint } = require('../engine/hint')
+    const seen = { place: 'LeetCode', problem: 'Two Sum', code: SLOW, result: 'accepted' }
+    assert.match(getFasterHint(seen, setKnown([], 'hashing', true)).text, /starts again on every turn/)
+    assert.ok(getFasterHint(seen, setKnown([], 'arrays', true)).needs)
+    assert.match(getFasterHint({ ...seen, problem: 'Something else' }, []).text, /already seen/)
+    assert.strictEqual(getFasterHint({ ...seen, code: 'for a in x:\n    b += a' }, []), null)
 })

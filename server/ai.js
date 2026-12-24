@@ -27,12 +27,14 @@ const SERVICES = {
         name: 'Groq',
         url: 'https://api.groq.com/openai/v1/chat/completions',
         models: ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'],
+        // each model has its own free limit, so checking does not use up the hints
+        checker: 'openai/gpt-oss-20b',
         headers: bearer,
-        makeBody: (model, { system, input, schema }) => ({
+        makeBody: (model, { system, input, schema, effort = 'low' }) => ({
             model,
             messages: [{ role: 'system', content: system }, { role: 'user', content: input }],
-            max_completion_tokens: 2000,
-            reasoning_effort: 'low',
+            max_completion_tokens: 2500,
+            reasoning_effort: effort,
             ...(schema ? { response_format: { type: 'json_schema', json_schema: { name: 'hints', strict: true, schema: closeObjects(schema) } } } : {})
         }),
         readText: ({ choices = [] }) => (choices[0] && choices[0].message && choices[0].message.content) || ''
@@ -131,7 +133,7 @@ const callAi = (request) => new Promise((res) => {
     if (!service) {
         return res({ error: 'no-key' })
     }
-    const { models } = service
+    const models = request.checking && service.checker ? [service.checker] : service.models
     let next = 0
     let running = 0
     let done = false

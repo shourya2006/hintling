@@ -3,7 +3,7 @@
 const { showMood } = require('./pet')
 const { pointAt, hidePointer } = require('./pointer')
 const { readData, save } = require('./profile')
-const { helpWith } = require('./helper')
+const { helpWith, offerFaster, HINT_BUTTONS } = require('./helper')
 const { record } = require('./history')
 const { createWatch } = require('../engine/watch')
 const { findApp, findSite } = require('../engine/editors')
@@ -34,6 +34,11 @@ const createWatcher = (reader, { onState }) => {
         }
     }
 
+    const showHint = (seen) => ({ text, line }) => {
+        showMood('asking', text, HINT_BUTTONS)
+        point(seen, line)
+    }
+
     const act = (event, seen) => {
         const { type } = event
         const { place, problem } = seen
@@ -42,7 +47,9 @@ const createWatcher = (reader, { onState }) => {
         if (type === 'changed') hidePointer()
         if (type === 'hello') showMood('watching', event.isKnown ? `${event.problem}! I know this one. Take your time.` : `${event.problem}! Take your time, I'm watching.`)
         if (type === 'contest') showMood('asleep', "This is a live contest, so I'm staying quiet.")
-        if (type === 'accepted') showMood('happy', 'Accepted! Well done.')
+        if (type === 'accepted') offerFaster(seen, showHint(seen))
+        if (type === 'samples') showMood('happy', 'The sample tests pass! Ready to submit?')
+        if (type === 'edited') showMood('asking', 'You changed your code. Want to check it together?', HELP)
         if (type === 'start') showMood('asking', 'Not sure how to start? I can ask you something that helps.', HELP)
         if (type === 'idle') showMood('asking', 'You went quiet. Want a little nudge?', HELP)
         if (type === 'failed') showMood('worried', `${event.result[0].toUpperCase()}${event.result.slice(1)}. Want me to look at it with you?`, HELP)
@@ -72,7 +79,7 @@ const createWatcher = (reader, { onState }) => {
         if (agreed !== true) {
             if (!asked) {
                 asked = true
-                showMood('asking', 'Can I watch while you code here? I read it on this Mac only, and save nothing.', [['Yes, watch', 'watchYes'], ['Only when I ask', 'watchNo']])
+                showMood('asking', 'Can I watch while you code here? I read it on this Mac, and only save question names and hints.', [['Yes, watch', 'watchYes'], ['Only when I ask', 'watchNo']])
             }
             return
         }
@@ -127,11 +134,7 @@ const createWatcher = (reader, { onState }) => {
         if (!latest) {
             return
         }
-        const seen = latest
-        await helpWith(seen, ({ text, line }) => {
-            showMood('asking', text)
-            point(seen, line)
-        })
+        await helpWith(latest, showHint(latest))
     }
 
     const refuse = () => {
@@ -150,7 +153,9 @@ const createWatcher = (reader, { onState }) => {
         showMood(state ? 'happy' : 'watching', state ? "Great, I'm watching. I'll speak up when it helps." : 'Okay. Press Control + Option + H when you want me.')
     }
 
-    return { help, refuse, setWatching, isActive: () => active }
+    const goFaster = () => watch.goFaster(Date.now())
+
+    return { help, refuse, goFaster, setWatching, isActive: () => active }
 }
 
 module.exports = { createWatcher }

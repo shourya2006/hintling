@@ -35,16 +35,22 @@ const USED = {
 // using something in your own code counts as knowing it
 const findUsed = (code) => Object.keys(USED).filter((id) => USED[id].test(code))
 
-const looksLikeCode = (text) => /```|`|[{};]|==|\+=|-=|\w+\(.*\)|\[\w*\]|\breturn\b.*\bif\b|\bdef \w|\bfor \w+ in\b/.test(text)
+// a list of numbers is an example, not code
+const looksLikeCode = (text) => /```|`|->|[{};]|==|\+=|-=|\w+\(.*\)|\[\w*\]|\breturn\b.*\bif\b|\bdef \w|\bfor \w+ in\b/.test(text.replace(/\[[-\d,\s]*\]/g, ''))
+
+// questions that carry the answer inside them
+const GIVEAWAY = /\b(what|which) (starting |initial |first )?(value|range|number|index|type|condition)s?\b.*\bshould\b|\binstead of\b|\bto (avoid|handle|prevent|fix|correct)\b|\b(you|it) (forgot|missed|need to|needs to)\b|\bshould(n't| not)\b.*\b(start|begin)\b|\bis missing\b|^why (does|do|is|are|did)\b|\bdoes (the|your) (code|function|loop) ever\b/i
 
 const checkHint = ({ question, line }, { known, code }) => {
     const allowed = new Set([...known, ...findUsed(code)])
-    const text = typeof question === 'string' ? question.trim() : ''
+    const text = typeof question === 'string' ? question.trim().replace(/[\u2010-\u2015\u2212]/g, '-').replace(/[\u00a0\u202f]/g, ' ') : ''
 
     if (text === '') return { ok: false, reason: 'The question was empty.' }
     if (text.length > 200) return { ok: false, reason: 'It was too long. Use at most 25 words.' }
     if (!text.endsWith('?')) return { ok: false, reason: 'It was not a question.' }
     if (looksLikeCode(text)) return { ok: false, reason: 'It contained code. Use plain words only.' }
+
+    if (GIVEAWAY.test(text)) return { ok: false, reason: 'It gave the fix away. Ask what happens on a small example.' }
 
     const bad = Object.keys(WORDS).find((id) => !allowed.has(id) && WORDS[id].test(text))
     if (bad) {

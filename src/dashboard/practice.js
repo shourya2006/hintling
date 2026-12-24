@@ -57,9 +57,12 @@ export const createPractice = ({ onLearn }) => {
         return p
     }
 
+    // what the pet needs to make this hint simpler
+    const about = (n) => ({ problem: problems[curr].title, code: editor.getCode(), line: n })
+
     const showLineHint = ({ text, line: n }) => {
         const spot = n === -1 ? null : editor.markLine(n + 1)
-        window.dash.say({ mood: 'asking', text, spot })
+        window.dash.say({ mood: 'asking', text, spot, hint: about(n) })
     }
 
     const giveHint = async () => {
@@ -78,7 +81,7 @@ export const createPractice = ({ onLearn }) => {
             return
         }
         addNote(line(lst[hints]))
-        window.dash.say({ mood: 'asking', text: lst[hints] })
+        window.dash.say({ mood: 'asking', text: lst[hints], hint: about(-1) })
         window.dash.recordHint(problems[curr].title, lst[hints])
         hints += 1
     }
@@ -160,7 +163,7 @@ export const createPractice = ({ onLearn }) => {
 
             const passed = showResults(ans)
             fails = passed === ans.results.length ? 0 : fails + 1
-            window.dash.ran({ title: problems[curr].title, passed, total: ans.results.length, fails })
+            window.dash.ran({ title: problems[curr].title, code: editor.getCode(), passed, total: ans.results.length, fails })
         } catch (err) {
             get('results').replaceChildren(line(`Python could not start. ${err.message}`, 'bad'))
         } finally {

@@ -7,13 +7,25 @@ const { checkHint } = require('../engine/checkHint')
 const CODE = 'def f(nums):\n    for i in range(len(nums)):\n        for j in range(len(nums)):\n            pass'
 const que = []
 const seen = []
+const checks = []
+const answers = []
 
 // stands in for Google, and answers with whatever the test put in the queue
 const google = http.createServer((req, res) => {
     let text = ''
     req.on('data', (part) => { text += part })
     req.on('end', () => {
-        seen.push({ headers: req.headers, body: JSON.parse(text) })
+        const body = JSON.parse(text)
+        // the second look is answered on its own, and says yes unless a test wants something else
+        if (text.includes('You sort questions')) {
+            checks.push(body)
+            const list = [1, 2, 3].map((number) => ({ number, kind: (answers[0] || [])[number - 1] || (text.includes('works but is slow. You get') ? 'leads' : 'trace') }))
+            answers.shift()
+            const answer = JSON.stringify({ answers: list })
+            res.writeHead(200, { 'content-type': 'application/json' })
+            return res.end(JSON.stringify({ status: 'completed', output_text: answer, choices: [{ message: { content: answer } }], output: [{ type: 'message', content: [{ type: 'output_text', text: answer }] }] }))
+        }
+        seen.push({ headers: req.headers, body })
         const { status = 200, json } = que.shift() || { status: 500, json: {} }
         res.writeHead(status, { 'content-type': 'application/json' })
         res.end(JSON.stringify(json))
@@ -36,6 +48,8 @@ after(() => google.close())
 beforeEach(() => {
     que.length = 0
     seen.length = 0
+    checks.length = 0
+    answers.length = 0
     visits.clear()
     delete process.env.APP_CODE
     process.env.AI_KEY = 'fake-key-for-tests'
@@ -54,6 +68,41 @@ test('a good question reaches the student, with the right line', async () => {
     assert.strictEqual(body.response_format.mime_type, 'application/json')
     assert.match(body.input, /knows: Arrays\n/)
     assert.match(body.input, /3:         for j in range/)
+})
+
+test('a question that gives the mistake away is skipped, and all three bad means asking again', async () => {
+    answers.push(['tells', 'off'])
+    que.push(reply('Does the loop start too early?', 3, 'What is a list?', 'Say the list is 4 and 2. What gets added first?'))
+    assert.strictEqual((await ask()).json.text, 'Say the list is 4 and 2. What gets added first?')
+
+    answers.push(['off'])
+    que.push(reply('Does the loop run twice?'), reply('What happens with one number?'))
+    assert.strictEqual((await ask()).json.text, 'What happens with one number?')
+    assert.strictEqual(seen.length, 3)
+    assert.strictEqual(checks.length, 3)
+})
+
+test('a simpler hint is asked for with the old one, and old ones are not repeated', async () => {
+    que.push(reply('What is the first number?'))
+    await ask({ simpler: 'What does the inner loop\n iterate over?', avoid: ['Old one?', 7] })
+    const { input } = seen[0].body
+    assert.match(input, /much easier way[^]*<too_hard>What does the inner loop iterate over\?<\/too_hard>/)
+    assert.match(input, /Already asked[^]*- Old one\?/)
+})
+
+test('after it is accepted: leads to a faster way, or says it is fast, or names the missing topic', async () => {
+    const plan = (extra) => ({ json: { status: 'completed', output_text: JSON.stringify({ now: 'n squared', better: 'remember', topic: 'hashing', isBest: false, step: 'the repeated search', line: 3, questions: [{ question: 'Could a hash map help?', line: 3 }, { question: 'How many times is 4 looked at?', line: 3 }], ...extra }) } })
+    const known = ['arrays', 'hashing']
+
+    que.push(plan())
+    assert.deepStrictEqual((await ask({ goal: 'faster', step: 2, known })).json, { text: 'How many times is 4 looked at?', line: 2 })
+    assert.match(seen[0].body.system_instruction, /make it faster/)
+    assert.match(seen[0].body.input, /an earlier version was accepted[^]*hashing = Hash map and set[^]*on step 3/)
+
+    que.push(plan())
+    assert.deepStrictEqual((await ask({ goal: 'faster', known: ['arrays'] })).json, { needs: 'hashing' })
+    que.push(plan({ isBest: true }))
+    assert.deepStrictEqual((await ask({ goal: 'faster', known })).json, { done: true })
 })
 
 test('an unknown topic is refused, and the AI has to ask again', async () => {
@@ -103,6 +152,7 @@ test('works with Groq and Grok in their own formats', async () => {
     process.env.AI_SERVICE = 'groq'
     que.push({ json: { choices: [{ message: { content: text } }] } })
     assert.strictEqual((await ask()).json.text, 'What does each turn look for?')
+    assert.strictEqual(checks[0].model, 'openai/gpt-oss-20b')
     assert.strictEqual(seen[0].headers.authorization, 'Bearer fake-key-for-tests')
     assert.strictEqual(seen[0].body.response_format.json_schema.strict, true)
     assert.strictEqual(seen[0].body.response_format.json_schema.schema.properties.questions.items.additionalProperties, false)
@@ -159,6 +209,10 @@ test('the hint check', () => {
     assert.strictEqual(checkHint({ question: 'What does this line do?', line: 99 }, data).line, -1)
     assert.ok(!checkHint({ question: 'Think about it.', line: 1 }, data).ok)
     assert.ok(!checkHint({ question: 'Is this dynamic programming?', line: 1 }, data).ok)
+    assert.ok(!checkHint({ question: 'What value should maxi start with to handle all‑negative arrays?', line: 1 }, data).ok)
+    assert.ok(checkHint({ question: 'With [3, 3] and target 6, what comes back?', line: 1 }, data).ok)
+    assert.ok(!checkHint({ question: 'What is in nums[i] now?', line: 1 }, data).ok)
+    assert.ok(!checkHint({ question: 'Why does changing the list later change the saved ones?', line: 1 }, data).ok)
     // already using a dictionary in your code counts as knowing it
     assert.ok(checkHint({ question: 'What does your dictionary remember?', line: 1 }, { known: [], code: 'seen = {}' }).ok)
 })

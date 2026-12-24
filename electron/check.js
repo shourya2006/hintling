@@ -30,7 +30,7 @@ const run = async (pet, reader) => {
         win.webContents.on('console-message', (event) => console.log(`${name}:`, event.message))
     }
     const inPet = (code) => pet.webContents.executeJavaScript(code)
-    const mouse = (type, x = 140, y = 290) => pet.webContents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 })
+    const mouse = (type, x = 140, y = 390) => pet.webContents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 })
 
     const checkPet = async () => {
         mouse('mouseMove')
@@ -93,6 +93,12 @@ const run = async (pet, reader) => {
         ans.hover.push(await bubble())
         await save(pet, 'pet-hover')
         mouse('mouseMove', 5, 5)
+        // the longest hint still fits, with both buttons
+        showMood('asking', 'With a list of 4 and 2, what is in the total after the first turn? '.repeat(3).slice(0, 199), [['Simpler', 'close'], ['Another one', 'close']])
+        await wait(400)
+        ans.longHintFits = await inPet(`document.getElementById('bubble').getBoundingClientRect().top >= 0`)
+        ans.buttonsInOneRow = await inPet(`(([a, b]) => a.getBoundingClientRect().top === b.getBoundingClientRect().top)(document.querySelectorAll('#choices button'))`)
+        await save(pet, 'pet-hint')
         ans.inCorner = JSON.stringify(pet.getPosition()) === JSON.stringify(Object.values(cornerSpot()))
     }
 
@@ -155,6 +161,18 @@ const run = async (pet, reader) => {
         ans.endless = await tryCode('def has_pair(nums, target):\n    while True:\n        pass')
         ans.stoppedAfter = Date.now() - start
         ans.afterRestart = await tryCode(slow)
+        // after every test passes: the offer, then the first step, which must not send anything unasked
+        const said = () => inPet(`document.querySelector('#bubble p').textContent + '|' + [...document.querySelectorAll('#choices button')].map((ele) => ele.textContent).join(',')`)
+        ans.offer = await said()
+        await save(pet, 'pet-faster')
+        await inPet(`document.querySelector('#choices button').click()`)
+        await wait(900)
+        ans.firstStep = await said()
+        await inPet(`window.pet.choose('enough')`)
+        await js(`location.hash; document.querySelector('[data-view="map"]').click()`)
+        openDashboard('learn/hashing')
+        await wait(500)
+        ans.opensLesson = await js(`!document.getElementById('learn-view').hidden && document.querySelector('#lesson').innerText.split('\\n')[0]`)
         await checkHistory(dash, js)
     }
 
@@ -207,7 +225,7 @@ const run = async (pet, reader) => {
         const [first] = getHistory()
         ans.historyFromPractice = `${first.name}: ${first.outcome}, ${first.hints.length} hints`
         const two = { place: 'LeetCode', problem: 'Two Sum' }
-        record({ ...two, type: 'hint', text: 'What happens here when both loops are standing on the same number?' })
+        record({ ...two, type: 'hint', text: 'Say i and j are both 0. Which two numbers does your code look at?' })
         record({ ...two, type: 'hint', text: 'If the outer loop picks index zero, what value does the inner loop start checking from?', from: 'ai' })
         await wait(5)
         record({ ...two, type: 'solved' })

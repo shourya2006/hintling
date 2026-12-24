@@ -13,13 +13,32 @@ const RESULTS = [
     ['wrong answer', /wrong answer/i],
     ['time limit exceeded', /time limit exceeded/i],
     ['runtime error', /runtime error|traceback \(most recent/i],
-    ['compile error', /compil(e|ation) error|syntaxerror/i],
-    ['accepted', /^\s*accepted\b/im]
+    ['compile error', /compil(e|ation) error|syntaxerror/i]
 ]
 
 const findName = (pairs, text) => {
     const found = pairs.find(([, test]) => test.test(text))
     return found ? found[0] : null
+}
+
+// LeetCode also writes "Accepted" above how many people solved it, and when only the
+// sample tests pass. It is solved when every test passed after submitting
+const findResult = (text, site) => {
+    const bad = findName(RESULTS, text)
+    if (bad) {
+        return bad
+    }
+    const count = text.match(/(\d+)\s*\/\s*(\d+)\s*test\s*cases? passed/i)
+    if (count && /^\s*accepted\b/im.test(text)) {
+        return count[1] === count[2] ? 'accepted' : null
+    }
+    if (!/^\s*accepted\b(?!\s*[\d:=])/im.test(text)) {
+        return null
+    }
+    if (site !== 'LeetCode') {
+        return 'accepted'
+    }
+    return /runtime\s*:?\s*\d/i.test(text) ? 'samples passed' : null
 }
 
 const middle = (lst) => {
@@ -310,10 +329,10 @@ const readScreen = ({ app = '', title = '', words, closeWords, width, height, fr
         problem: findProblem(title, words, site),
         language: code ? findName(LANGUAGES, code) : null,
         code,
-        result: findName(RESULTS, all),
+        result: findResult(all, site),
         contest: site !== null && /\/contests?\//i.test(top.replace(/\s/g, '')),
         spots: found && frame ? found.spots.map(toScreen) : []
     }
 }
 
-module.exports = { readScreen, findCodeArea }
+module.exports = { readScreen, findCodeArea, findResult }
