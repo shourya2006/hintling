@@ -1,9 +1,9 @@
 const { timingSafeEqual, createHash } = require('crypto')
-const { makeHint } = require('./hint')
+const { teach } = require('./teach')
 const { findService } = require('./ai')
 
-const PER_MINUTE = 6
-const PER_DAY = 80
+const PER_MINUTE = 10
+const PER_DAY = 150
 const visits = new Map()
 
 const isAllowed = (who, now = Date.now()) => {
@@ -27,7 +27,8 @@ const hasCode = (given) => {
     return timingSafeEqual(hash(given), hash(wanted))
 }
 
-const handle = async ({ method, headers, who, body }) => {
+// isLocal is only set by the app itself, never by a request
+const handle = async ({ method, headers, who, body, isLocal = false }) => {
     // lets the app name the service before any code is sent
     if (method === 'GET') {
         const service = findService()
@@ -36,9 +37,10 @@ const handle = async ({ method, headers, who, body }) => {
     if (method !== 'POST') return { status: 405, json: { error: 'post-only' } }
     // the app never sends an origin, so this can only be a web page
     if (headers.origin) return { status: 403, json: { error: 'no-web-pages' } }
-    if (!hasCode(headers['x-app-code'])) return { status: 401, json: { error: 'wrong-code' } }
-    if (!isAllowed(who)) return { status: 429, json: { error: 'slow-down' } }
-    return makeHint(body)
+    if (!isLocal && !hasCode(headers['x-app-code'])) return { status: 401, json: { error: 'wrong-code' } }
+    // on your own Mac only the limits of your own key count
+    if (!isLocal && !isAllowed(who)) return { status: 429, json: { error: 'slow-down' } }
+    return teach(body)
 }
 
 module.exports = { handle, visits }

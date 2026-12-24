@@ -51,7 +51,7 @@ export const createLearn = ({ onKnown, onOpen, onBack, onPractice }) => {
         }
         right.replaceChildren(
             make('h2', `You know ${small(topic.name)}!`),
-            make('p', 'I ticked it on your map. From now on, hints and solutions can use it.'),
+            make('p', 'I ticked it on your map. From now on, steps and solutions can use it.'),
             makeRow(...buttons)
         )
     }

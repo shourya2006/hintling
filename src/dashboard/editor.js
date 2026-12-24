@@ -84,5 +84,7 @@ export const createEditor = (parent, { onChange, onRun, onScroll }) => {
         return { x: start.left, y: start.top, w: end.right - start.left, h: start.bottom - start.top }
     }
 
-    return { getCode, setCode, markLine, focus: () => view.focus() }
+    const getFocus = () => view.state.doc.lineAt(view.state.selection.main.head).number - 1
+
+    return { getCode, setCode, markLine, getFocus, focus: () => view.focus() }
 }

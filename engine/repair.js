@@ -24,7 +24,15 @@ const fixLetters = (text) => text
     .replace(/[‘’]/g, "'")
     .replace(/\b[1I]st\b/g, 'lst')
     .replace(/\breturn [lI|](\w), (\w)[lI|]$/, 'return [$1, $2]')
+    // def f(self) -> int: is often read as def f(self) > int:
+    .replace(/^(\s*def .*\)) *(?:[=~•—–-]*>|[—–-]+) *([\w[\], ".]+:)$/, '$1 -> $2')
     .replace(/^(\s*)det (\w+\(.*:)$/, '$1def $2')
+
+// some code fonts draw => as one arrow, which is read as a dot or not at all
+const fixArrows = (text) => text
+    .replace(/(\([\w, ]*\)|\(\{[\w, ]*\}\)|\b\w+) *[•·●→⇒] */g, '$1 => ')
+    .replace(/(?<!\b(?:if|while|for|switch) ?)(\([\w, ]*\)) {2,}(?=[!\w({\['"`])/g, '$1 => ')
+    .replace(/^(\s*(?:const|let|var) \w+ = (?:async )?\([^()]*\))$/, '$1 => {')
 
 // [ and ] are often read as l or I
 const fixBrackets = (line) => {
@@ -70,7 +78,9 @@ const addBraces = (lines) => {
 }
 
 const repair = (lines) => {
-    const ans = lines.map((line) => fixBrackets(fixSpaces(fixLetters(line))))
+    // only JavaScript has these arrows. Any other dot like this is never code
+    const isScript = lines.some((line) => /\b(const|let|function)\b|=>/.test(line))
+    const ans = lines.map((line) => (isScript ? fixArrows(line) : line).replace(/[•●]/g, '')).map((line) => fixBrackets(fixSpaces(fixLetters(line))))
     const isPython = ans.some((line) => /^\s*(def|elif)\b/.test(line))
     const hasBraces = ans.some((line) => /\{\s*$/.test(line))
     return hasBraces && !isPython ? addBraces(ans) : ans

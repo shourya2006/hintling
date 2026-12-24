@@ -21,7 +21,7 @@ const writeHistory = (lst) => {
     onChange()
 }
 
-// only names and hints are kept, never the code
+// names, hints and questions are kept, never the code
 const record = (event) => writeHistory(addEvent(readHistory(), event, Date.now()))
 
 const getHistory = () => readHistory().map((ele) => ({

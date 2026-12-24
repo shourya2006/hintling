@@ -1,10 +1,12 @@
-// npm run key : asks for the AI key without showing it, and saves it in server/.env
+// npm run key : asks for the AI key without showing it, and saves it for the app and for the server
 const fs = require('fs')
+const os = require('os')
 const path = require('path')
 const readline = require('readline/promises')
 const { callAi, guessService, SERVICES } = require('../server/ai')
 
 const FILE = path.join(__dirname, '../server/.env')
+const APP_FILE = path.join(os.homedir(), 'Library/Application Support/Hintling/ai.env')
 
 const askHidden = (question) => new Promise((res, rej) => {
     const { stdin, stdout } = process
@@ -64,6 +66,9 @@ const main = async () => {
     lines.push(`AI_KEY=${key}`, `AI_SERVICE=${id}`)
     fs.writeFileSync(FILE, lines.join('\n') + '\n', { mode: 0o600 })
     fs.chmodSync(FILE, 0o600)
+    fs.mkdirSync(path.dirname(APP_FILE), { recursive: true })
+    fs.writeFileSync(APP_FILE, `AI_KEY=${key}\nAI_SERVICE=${id}\n`, { mode: 0o600 })
+    fs.chmodSync(APP_FILE, 0o600)
     console.log(`Saved. Checking it with ${SERVICES[id].name}...`)
 
     process.env.AI_KEY = key

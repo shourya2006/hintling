@@ -1,5 +1,8 @@
 @import '../doodle/doodle.css';
 
+/* 1 is the largest the pet can be */
+:root { --size: 1; }
+
 html, body {
     height: 100%;
     overflow: hidden;
@@ -8,20 +11,22 @@ html, body {
 
 #pet {
     position: absolute;
-    left: 10px;
+    right: 10px;
     bottom: 0;
-    width: 260px;
-    height: 260px;
+    width: calc(260px * var(--size));
+    height: calc(260px * var(--size));
 }
 
 #bubble {
     position: absolute;
+    /* above the pet, which would catch clicks on the lower part */
+    z-index: 1;
     left: 14px;
     right: 14px;
-    bottom: 228px;
+    bottom: calc(215px * var(--size) + 13px);
     width: fit-content;
-    max-width: 246px;
-    margin: 0 auto;
+    max-width: 270px;
+    margin: 0;
     padding: 11px 17px 13px;
     box-sizing: border-box;
     isolation: isolate;
@@ -39,6 +44,67 @@ html, body {
 }
 
 #bubble p { margin: 0; }
+#bubble :empty:not(svg, svg *, input, #choices) { display: none; }
+
+/* a step has more to say, so it reads like a small page */
+#bubble.card {
+    width: 350px;
+    max-width: 350px;
+    text-align: left;
+}
+
+#bubble h2 {
+    margin: 0 0 3px;
+    font: inherit;
+    font-size: 16px;
+    color: var(--good);
+}
+
+#bubble pre {
+    margin: 9px 0 0;
+    padding: 8px 11px 9px;
+    border-left: 2.5px solid var(--coral);
+    border-radius: 2px;
+    background: var(--marked);
+    font: 12px/1.55 ui-monospace, Menlo, monospace;
+    white-space: pre;
+    overflow-x: auto;
+}
+
+#bubble .note { margin-top: 8px; font-size: 16px; color: var(--quiet); }
+
+#ask {
+    position: relative;
+    isolation: isolate;
+    margin: 12px 0 1px;
+}
+
+#ask[hidden] { display: none; }
+
+#ask svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    z-index: -1;
+    pointer-events: none;
+}
+
+#ask input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 5px 13px 6px;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 17px;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+#ask input::placeholder { color: var(--quiet); opacity: 1; }
 
 #sparks {
     position: absolute;
@@ -55,7 +121,16 @@ html, body {
     gap: 8px;
 }
 
+.card #choices { justify-content: flex-start; }
+
 #choices:not(:empty) { margin-top: 10px; }
+
+/* a little more room than the drawn edge */
+#choices .doodle-button::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+}
 
 @media (prefers-reduced-motion: reduce) {
     #bubble { transition: none; }

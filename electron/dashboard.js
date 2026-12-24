@@ -6,11 +6,11 @@ const { topics } = require('../engine/topics')
 const { lessons } = require('../engine/lessons')
 const { nextTopic, isReady, findTopic } = require('../engine/roadmap')
 const { pickSolution } = require('../engine/solution')
-const { findInnerLoop, giveHint } = require('../engine/hint')
 const { readData } = require('./profile')
 const { hidePointer } = require('./pointer')
 
 let win = null
+let inUse = false
 
 const getState = () => {
     const { known, code, theme } = readData()
@@ -38,6 +38,7 @@ const isDark = () => {
 
 const openDashboard = (view = 'map', quiet = false) => {
     hidePointer()
+    inUse = true
     if (win && !win.isDestroyed()) {
         win.show()
         win.focus()
@@ -69,8 +70,13 @@ const openDashboard = (view = 'map', quiet = false) => {
     // the cursor points at a place on the screen, so it is wrong once the window moves
     const events = ['move', 'resize', 'blur', 'minimize', 'hide', 'closed']
     events.forEach((event) => win.on(event, hidePointer))
+    // clicking the pet must not make it forget that they are working in here
+    win.on('focus', () => {
+        inUse = true
+    })
     win.on('closed', () => {
         win = null
+        inUse = false
         app.setActivationPolicy('accessory')
     })
     return win
@@ -79,15 +85,6 @@ const openDashboard = (view = 'map', quiet = false) => {
 const getSolution = (id) => {
     const problem = problems.find((ele) => ele.id === id)
     return problem ? { ...pickSolution(problem, readData().known), title: problem.title } : null
-}
-
-// the hint for a line in our own editor
-const getLineHint = (id, code) => {
-    const problem = problems.find((ele) => ele.id === id)
-    if (!problem || findInnerLoop(code) === -1) {
-        return null
-    }
-    return giveHint({ problem: problem.title, code, result: null }, readData().known)
 }
 
 const getLesson = (id) => {
@@ -120,5 +117,10 @@ const toScreen = (spot) => {
 
 const isOpen = () => win !== null && !win.isDestroyed()
 const isFocused = () => isOpen() && win.isFocused()
+const isInUse = () => isOpen() && inUse && win.isVisible() && !win.isMinimized()
+const leave = () => {
+    // a check runs beside whatever the person is doing
+    inUse = inUse && Boolean(process.env.PET_CHECK)
+}
 
-module.exports = { openDashboard, getState, getSolution, getLineHint, getLesson, openVideo, toScreen, send, isOpen, isFocused }
+module.exports = { openDashboard, getState, getSolution, getLesson, openVideo, toScreen, send, isFocused, isInUse, leave }

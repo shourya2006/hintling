@@ -126,11 +126,26 @@ const frameFromRows = (words) => {
     const lst = words.filter((word) => word.text.length >= 4 && word.h < word.w)
     const starts = lst.filter((word) => looksLikeCode(word.text) && word.text.length >= 6)
 
-    let best = []
+    // code can be on the screen twice: LeetCode shows a copy beside the editor after you submit.
+    // So first find the separate columns of code, and never read past the start of the next one
+    const blocks = []
+    ;[...starts].sort((x, y) => x.x - y.x).forEach((word) => {
+        const block = blocks[blocks.length - 1]
+        if (block && word.x - block.end < size(word) * 25) {
+            block.words.push(word)
+            block.end = word.x
+        } else {
+            blocks.push({ left: word.x, end: word.x, words: [word] })
+        }
+    })
+    const edges = blocks.filter((block) => block.words.length > 1).map((block) => block.left)
+
+    const found = []
     starts.forEach((a) => {
         const same = (word) => Math.abs(size(word) - size(a)) < size(a) * (word.text.length < 9 ? 0.14 : 0.06)
         const left = Math.min(...starts.filter((word) => same(word) && Math.abs(word.x - a.x) < size(a) * 40).map((word) => word.x))
-        const column = lst.filter((word) => same(word) && word.x >= left - size(a)).sort((x, y) => x.y - y.y)
+        const right = Math.min(...edges.filter((edge) => edge > a.x + size(a) * 25), Infinity)
+        const column = lst.filter((word) => same(word) && word.x >= left - size(a) && word.x < right - size(a)).sort((x, y) => x.y - y.y)
 
         // go up and down from this line, as long as the gaps stay small
         const curr = [a]
@@ -143,19 +158,25 @@ const frameFromRows = (words) => {
         grow(column.filter((word) => word.y > a.y))
         curr.reverse()
         grow(column.filter((word) => word.y < a.y).reverse())
-        if (curr.length > best.length) {
-            best = curr
-        }
+        found.push({ left, rows: curr })
     })
+
+    // the editor is on the right, the copy and the question are on the left
+    const most = Math.max(0, ...found.map((ele) => ele.rows.length))
+    const big = found.filter((ele) => ele.rows.length >= most * 0.5)
+    const edge = Math.max(...big.map((ele) => ele.left))
+    const best = big.filter((ele) => edge - ele.left < size(ele.rows[0]) * 25).reduce((ans, ele) => (ele.rows.length > ans.length ? ele.rows : ans), [])
     if (best.filter((word) => looksLikeCode(word.text)).length < 2) {
         return null
     }
 
     const rows = best.map((word) => ({ ...word, mid: word.y + word.h / 2 })).sort((a, b) => a.mid - b.mid)
-    while (!canBeCode(rows[0].text)) {
+    const tall = middle(rows.map((word) => word.h))
+    // something above that is far away and does not start like code is a menu
+    const isMenu = ([first, next]) => !canBeCode(first.text) || (!looksLikeCode(first.text) && next !== undefined && next.mid - first.mid > tall * 3)
+    while (rows.length > 1 && isMenu(rows)) {
         rows.shift()
     }
-    const tall = middle(rows.map((word) => word.h))
     const gaps = []
     for (let i = 1; i < rows.length; i++) {
         const gap = rows[i].mid - rows[i - 1].mid
@@ -254,7 +275,9 @@ const readFrame = (words, frame) => {
         const end = row.length ? Math.max(...row.map((ele) => ele.x + ele.w)) : left
         spots.push({ x: start, y: first.y + (n - first.n) * step, w: end - start, h: first.h })
     }
-    return { from, lines: repair(fixIndent(lines)), spots, y: spots[0].y, step }
+    // without readable numbers, the count is only right when the top of the file is visible
+    const isCounted = numbers.length > 0 || /^\s*(class|import|from|#include|def|function|var|const)\b/.test(lines[0])
+    return { from, lines: repair(fixIndent(lines)), spots, y: spots[0].y, step, isCounted }
 }
 
 const sizeOf = (found) => (found ? found.lines.join('').replace(/\s/g, '').length : 0)
@@ -286,6 +309,16 @@ const findCodeArea = ({ words, width, height }) => {
     const bottom = Math.min(height, first.y + (last - first.n) * step + step * 4.5)
     const end = right ? Math.min(width, right + step * 6) : width
     return { x, y, w: end - x, h: bottom - y }
+}
+
+// LeetCode and VS Code write the place of the cursor below the code, such as "Ln 6, Col 26"
+const findFocus = (words, found) => {
+    const place = words.map((word) => word.text.match(/\bLn\s*(\d+)/i)).find((ele) => ele !== null && ele !== undefined)
+    if (!found || !found.isCounted || !place) {
+        return null
+    }
+    const line = Number(place[1]) - found.from
+    return line >= 0 && line <= found.lines.length + 30 ? line : null
 }
 
 const joinReadings = (far, close) => {
@@ -331,15 +364,19 @@ const readScreen = ({ app = '', title = '', words, closeWords, width, height, fr
     }
 
     return {
-        place: site || name,
+        place: site || name || 'another app',
+        app,
+        title,
+        site,
         kind,
         problem: findProblem(title, words, site),
         language: code ? findName(LANGUAGES, code) : null,
         code,
         result: findResult(all, site),
+        focus: findFocus(words, found),
         contest: site !== null && /\/contests?\//i.test(top.replace(/\s/g, '')),
         spots: found && frame ? found.spots.map(toScreen) : []
     }
 }
 
-module.exports = { readScreen, findCodeArea, findResult }
+module.exports = { readScreen, findCodeArea, findResult, findFocus }

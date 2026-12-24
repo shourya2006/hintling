@@ -2,7 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert')
 const { findResult } = require('../engine/screen')
 const { createWatch } = require('../engine/watch')
-const { getHints, findMistakes, hasStarted, sameCode, findChange } = require('../engine/hint')
+const { findMistakes, hasStarted, sameCode, findChange } = require('../engine/hint')
 
 const EMPTY = 'class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        '
 const BUGGY = 'class Solution:\n    def twoSum(self, nums, target):\n        for i in range(len(nums)):\n            for j in range(len(nums)):\n                if nums[i] + nums[j] = target:\n                    return [i, j]'
@@ -19,22 +19,10 @@ test('an empty function has not started, real code has', () => {
 
 test('points at the loop that starts from the same place, and not after it is fixed', () => {
     const [found] = findMistakes(BUGGY)
-    assert.match(found.text, /are both 0/)
+    assert.match(found.text, /paired with itself/)
     assert.strictEqual(found.line, 3)
     assert.deepStrictEqual(findMistakes(FIXED), [])
     assert.deepStrictEqual(findMistakes(BUGGY.replace('if nums[i]', 'if i != j and nums[i]')), [])
-    assert.match(findMistakes('def f(nums):\n    ans = 0\n    for num in nums:\n        ans += num')[0].text, /give back/)
-})
-
-// what happened to the user: the same hint before and after pasting code
-test('the hint changes once there is code', () => {
-    const before = getHints(screen(EMPTY), ['arrays'])
-    const after = getHints(screen(BUGGY), ['arrays'])
-    assert.match(before[0].text, /^Pick one number/)
-    assert.ok(after.every((ele) => ele.text !== before[0].text))
-    assert.strictEqual(after[0].line, 3)
-    const texts = after.map((ele) => ele.text)
-    assert.strictEqual(new Set(texts).size, texts.length)
 })
 
 test('says hello once, then stays quiet while you type', () => {
@@ -52,7 +40,7 @@ test('speaks about a mistake after a short pause, once', () => {
     watch.feed(screen(BUGGY), 5000)
     assert.strictEqual(watch.feed(screen(BUGGY), 10000), null)
     const event = watch.feed(screen(BUGGY), 18000)
-    assert.deepStrictEqual(event, { type: 'spotted', line: 3 })
+    assert.deepStrictEqual(event, { type: 'spotted', line: 3, text: 'Both loops start at the same place, so when i and j are both 0 a number is paired with itself. Start the inner loop one place after the outer one.', easy: 'for j in range(i + 1, len(nums)):' })
     assert.strictEqual(watch.feed(screen(BUGGY), 60000), null)
 })
 
@@ -126,4 +114,26 @@ test('keeps following along when they want a faster way', () => {
     assert.strictEqual(watch.feed(screen(FIXED, 'accepted'), 60000).type, 'edited')
     assert.strictEqual(watch.feed(screen(FIXED, null), 65000), null)
     assert.strictEqual(watch.feed(screen(FIXED, 'accepted'), 70000).type, 'accepted')
+})
+
+// two real moments on LeetCode: the loops were still being written
+const START = 'class Solution:\n    def twoSum(self, nums: list[int], target: int) -> list[int]:\n        from collections import Counter\n        hash = Counter()\n\n'
+
+test('stays quiet while the code is still being written', () => {
+    assert.deepStrictEqual(findMistakes(START), [])
+    assert.deepStrictEqual(findMistakes(START + '        for i in range(len(nums)):'), [])
+    const watch = createWatch()
+    watch.feed(screen(''), 0)
+    watch.feed(screen(START + '        for i in range(len(nums)):\n            hash[nums[i]] = i'), 5000)
+    assert.strictEqual(watch.feed(screen(START + '        for i in range(len(nums)):\n            hash[nums[i]] = i'), 20000), null)
+})
+
+test('notices "of" in a Python loop, and a loop that replaces an input', () => {
+    const [word] = findMistakes(START + '        for i of range():')
+    assert.match(word.text, /not "of"/)
+    assert.strictEqual(word.line, 5)
+    const [lost] = findMistakes(START + '        for target in nums:')
+    assert.deepStrictEqual(lost, { text: 'This loop puts each number into target, so the target you were given is lost after the first turn. Give the loop a name of its own.', easy: 'for num in nums:', line: 5 })
+    assert.deepStrictEqual(findMistakes(START + '        for num in nums:\n            pass\n        return []'), [])
+    assert.deepStrictEqual(findMistakes('for (const x of nums) {\n    ans += x\n}'), [])
 })

@@ -141,9 +141,11 @@ const goTo = (place) => {
 }
 
 window.dash.onView(goTo)
-window.dash.onHint(() => {
-    showView('practice')
-    practice.giveHint()
+window.dash.onLook(({ action, text }) => {
+    if (action !== 'ask') {
+        showView('practice')
+    }
+    practice.sendSeen(action, text)
 })
 
 const start = async () => {

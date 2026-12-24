@@ -24,16 +24,15 @@ export const newSvg = (className) => {
 export const pen = (svg) => rough.svg(svg)
 
 // a rounded box; with a tail it becomes a speech bubble
-const boxPath = (w, h, r, tail) => {
-    const middle = w / 2
+const boxPath = (w, h, r, tail, middle) => {
     const bottom = tail
         ? `L ${middle + 11} ${h} L ${middle + 1} ${h + tail} L ${middle - 9} ${h}`
         : ''
     return `M ${r} 0 L ${w - r} 0 Q ${w} 0 ${w} ${r} L ${w} ${h - r} Q ${w} ${h} ${w - r} ${h} ${bottom} L ${r} ${h} Q 0 ${h} 0 ${h - r} L 0 ${r} Q 0 0 ${r} 0 Z`
 }
 
-export const drawBox = (svg, w, h, { seed = 1, radius = 14, tail = 0, color = FRAME, fill = CARD, width = 1.7 } = {}) => {
-    svg.replaceChildren(pen(svg).path(boxPath(w, h, Math.min(radius, h / 2), tail), {
+export const drawBox = (svg, w, h, { seed = 1, radius = 14, tail = 0, tailAt = w / 2, color = FRAME, fill = CARD, width = 1.7 } = {}) => {
+    svg.replaceChildren(pen(svg).path(boxPath(w, h, Math.min(radius, h / 2), tail, tailAt), {
         seed, stroke: color, strokeWidth: width, roughness: 1.1, bowing: 1.4, fill, fillStyle: 'solid'
     }))
 }

@@ -6,7 +6,7 @@ const toDay = (time) => {
 }
 
 // adds what just happened to today's entry for that question, or starts a new one
-const addEvent = (lst, { type, place, problem, text, from = 'written', goal = null }, now) => {
+const addEvent = (lst, { type, place, problem, text, from = 'written', goal = null, question = null }, now) => {
     const name = problem || `Something in ${place}`
     const isSame = (ele) => ele.name === name && ele.place === place && toDay(ele.startedAt) === toDay(now)
     const old = lst.find(isSame)
@@ -14,7 +14,7 @@ const addEvent = (lst, { type, place, problem, text, from = 'written', goal = nu
 
     curr.updatedAt = now
     if (type === 'hint' && !curr.hints.some((ele) => ele.text === text)) {
-        curr.hints.push({ text, from, goal, at: now })
+        curr.hints.push({ text, from, goal, question, at: now })
     }
     if (type === 'solved' && curr.solvedAt === null) {
         curr.solvedAt = now

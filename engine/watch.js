@@ -1,6 +1,6 @@
 // follows someone while they code, and decides when it is worth speaking.
 // The waiting times are starting guesses, to be changed after trying them with real people
-const { findMistakes, hasStarted, sameCode, findProblem } = require('./hint')
+const { findMistakes, hasStarted, sameCode, findChange, findProblem } = require('./hint')
 
 const SECOND = 1000
 const TIMES = {
@@ -18,7 +18,7 @@ const createWatch = () => {
     const open = (key, seen, now) => {
         curr = {
             key, code: seen.code || '', result: seen.result, openedAt: now, changedAt: now,
-            fails: 0, refused: 0, lastOffer: -Infinity, told: new Set(), won: false, failedCode: null
+            fails: 0, refused: 0, lastOffer: -Infinity, told: new Set(), focus: null, won: false, failedCode: null
         }
     }
 
@@ -48,6 +48,7 @@ const createWatch = () => {
         const code = seen.code || ''
         const changed = code !== '' && !sameCode(code, curr.code)
         if (changed) {
+            curr.focus = findChange(curr.code, code)
             curr.code = code
             curr.changedAt = now
         }
@@ -89,10 +90,10 @@ const createWatch = () => {
 
         // something in the code itself, once they stop typing
         if (started && quiet >= TIMES.pause && sinceOffer >= TIMES.spotGap) {
-            const found = findMistakes(curr.code).find((ele) => !curr.told.has(ele.text))
+            const found = findMistakes(curr.code).find((ele) => !ele.isLate && !curr.told.has(ele.text))
             if (found) {
                 curr.told.add(found.text)
-                return offer('spotted', now, { line: found.line })
+                return offer('spotted', now, found)
             }
         }
         // the same failure can stay on the screen, so a changed code is the sign of a new try
@@ -137,7 +138,10 @@ const createWatch = () => {
         }
     }
 
-    return { feed, refuse, accept, goFaster }
+    // the line that was typed on last
+    const getFocus = () => (curr && curr.focus !== -1 ? curr.focus : null)
+
+    return { feed, refuse, accept, goFaster, getFocus }
 }
 
 module.exports = { createWatch, TIMES }

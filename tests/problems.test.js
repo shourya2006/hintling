@@ -20,6 +20,21 @@ problems.forEach((problem) => {
     })
 })
 
+// LeetCode asks for the places, so it has its own steps
+test('the steps for LeetCode give the right places too', () => {
+    const { outside, outsideTests } = problems.find((ele) => ele.id === 'pair')
+    outside.forEach(({ code }) => assert.deepStrictEqual(runPython(code, 'twoSum', outsideTests).map((ele) => ele.sort()), outsideTests.map((val) => val[1])))
+})
+
+test('every step says what to do, exactly how, and why, in few words', () => {
+    const count = (text) => text.split(/\s+/).length
+    problems.flatMap((ele) => [...ele.solutions, ...(ele.outside || [])]).forEach(({ steps }) => steps.forEach(({ title, say, how, code, why }) => {
+        assert.ok(count(title) <= 5 && count(say) <= 36 && count(how) <= 36 && count(why) <= 22, title)
+        assert.ok([say, how, why].every((text) => /[.]$/.test(text) && !text.includes('?')), title)
+        assert.ok(code.trim() !== '' && code.trim().split('\n').length <= 5, title)
+    }))
+})
+
 test('two people get two different solutions to the same problem', () => {
     const pair = problems.find((ele) => ele.id === 'pair')
     const first = pickSolution(pair, setKnown([], 'arrays', true))

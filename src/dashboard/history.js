@@ -2,7 +2,7 @@ import { drawBox, makeButton, newSvg, pen, CORAL, GREEN, QUIET, LINE } from '../
 
 const OUTCOMES = {
     alone: ['Solved on your own', 'good', 'M 3 12 L 9 18 L 20 4', GREEN],
-    hints: ['Solved with hints', 'good', 'M 3 12 L 9 18 L 20 4', GREEN],
+    hints: ['Solved with help', 'good', 'M 3 12 L 9 18 L 20 4', GREEN],
     answer: ['Answer shown', 'shown', 'M 2 11 C 6 4 17 4 21 11 C 17 18 6 18 2 11 Z M 12 8 C 15 8 15 14 12 14 C 9 14 9 8 12 8', CORAL],
     open: ['Not solved yet', 'quiet', 'M 11 3 C 17 3 20 7 20 12 C 20 17 16 20 11 20 C 6 20 3 16 3 11 C 3 6 6 3 11 3 M 11 7 L 11 12 L 15 14', QUIET]
 }
@@ -32,7 +32,7 @@ export const createHistory = ({ onOpen }) => {
         svg.append(pen(svg).path(path, { seed: 3, roughness: 0.8, strokeWidth: 1.9, stroke: color }))
         // hints for making it faster came after it was solved
         const count = hints.filter((ele) => ele.at <= solvedAt).length
-        const label = outcome === 'hints' ? `Solved with ${count} hint${count === 1 ? '' : 's'}` : text
+        const label = outcome === 'hints' ? `Solved with ${count} step${count === 1 ? '' : 's'} of help` : text
         box.append(svg, make('span', label))
         return box
     }
@@ -48,8 +48,12 @@ export const createHistory = ({ onOpen }) => {
 
         if (entry.hints.length) {
             const hints = make('ol', '', 'hints')
-            entry.hints.forEach(({ text, from, goal }) => {
-                const item = make('li', text)
+            entry.hints.forEach(({ text, from, goal, question }) => {
+                const item = make('li', '')
+                if (question) {
+                    item.append(make('span', `You asked: ${question} `, 'asked'))
+                }
+                item.append(text)
                 if (goal === 'faster') {
                     item.append(make('span', ' to go faster', 'from'))
                 }
@@ -60,7 +64,7 @@ export const createHistory = ({ onOpen }) => {
             })
             middle.append(hints)
         } else {
-            middle.append(make('p', entry.outcome === 'alone' ? 'No hints needed.' : 'No hints asked for.', 'quiet'))
+            middle.append(make('p', entry.outcome === 'alone' ? 'No help needed.' : 'No help asked for.', 'quiet'))
         }
 
         const right = make('div', '', 'end')
@@ -117,12 +121,12 @@ export const createHistory = ({ onOpen }) => {
         if (entries.length === 0) {
             summary.textContent = when === 'today' ? 'Nothing yet today.' : 'Nothing from earlier days yet.'
             const empty = make('div', '', 'empty')
-            empty.append(make('p', 'Ask for a hint on any question, and it will show up here with how it ended.', 'quiet'))
+            empty.append(make('p', 'Ask for help with any question, and it will show up here with how it ended.', 'quiet'))
             return list.replaceChildren(empty)
         }
 
         const solved = count('alone', 'hints')
-        summary.textContent = `${entries.length} question${entries.length === 1 ? '' : 's'}, ${solved} solved by you${count('alone') ? `, ${count('alone')} without any hints` : ''}.`
+        summary.textContent = `${entries.length} question${entries.length === 1 ? '' : 's'}, ${solved} solved by you${count('alone') ? `, ${count('alone')} without any help` : ''}.`
 
         if (when === 'today') {
             return list.replaceChildren(drawDay(entries))

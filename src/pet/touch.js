@@ -14,7 +14,7 @@ const SHAPES = {
 
 const random = (low, high) => low + Math.random() * (high - low)
 
-export const createTouch = ({ character, still, onClick }) => {
+export const createTouch = ({ character, still, onClick, size }) => {
     const sparks = document.getElementById('sparks')
     let mood = 'watching'
     let stroked = 0
@@ -26,10 +26,17 @@ export const createTouch = ({ character, still, onClick }) => {
     let lastTouch = Date.now()
 
     // ---------- little drawings that float up ----------
-    const puff = (name, x = random(70, 210), y = random(200, 270)) => {
+    // places are measured from the middle of the pet
+    const near = (dx, dy) => {
+        const { x, y } = size.middle()
+        return [x + dx * size.getSize(), y + dy * size.getSize()]
+    }
+
+    const puff = (name, place = near(random(-70, 70), random(-90, -20))) => {
         if (still) {
             return
         }
+        const [x, y] = place
         const [path, color] = SHAPES[name]
         const node = pen(sparks).path(path, {
             seed: Math.ceil(random(1, 99)), roughness: 0.8, stroke: color, strokeWidth: 1.8,
@@ -74,7 +81,7 @@ export const createTouch = ({ character, still, onClick }) => {
     setInterval(() => {
         const asleep = napping || mood === 'asleep'
         if (asleep) {
-            puff('z', random(165, 195), 215)
+            puff('z', near(random(25, 55), -75))
             return
         }
         if (mood === 'watching' && Date.now() - lastTouch > NAP) {
@@ -102,7 +109,7 @@ export const createTouch = ({ character, still, onClick }) => {
         }
         if (Date.now() - lastHeart > 260) {
             lastHeart = Date.now()
-            puff('heart', e.clientX, e.clientY - 20)
+            puff('heart', [e.clientX, e.clientY - 20])
         }
     }
 

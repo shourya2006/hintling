@@ -16,7 +16,7 @@ export const createPractice = ({ onLearn }) => {
     let code = {}
     let curr = 0
     let fails = 0
-    let hints = 0
+    let result = null
     let running = false
     let saveTimer = null
 
@@ -28,6 +28,7 @@ export const createPractice = ({ onLearn }) => {
             window.dash.clearPointer()
             const { id } = problems[curr]
             code[id] = text
+            result = null
             clearTimeout(saveTimer)
             saveTimer = setTimeout(() => window.dash.saveCode(id, text), 400)
         }
@@ -45,7 +46,9 @@ export const createPractice = ({ onLearn }) => {
         const svg = newSvg('sketch')
         note.append(...children, svg)
         get('notes').append(note)
-        drawBox(svg, note.offsetWidth, note.offsetHeight, { seed: get('notes').children.length + 2, radius: 16 })
+        const seed = get('notes').children.length + 2
+        // drawn again when a step gets longer
+        new ResizeObserver(() => drawBox(svg, note.offsetWidth, note.offsetHeight, { seed, radius: 16 })).observe(note)
         note.scrollIntoView({ block: 'nearest' })
         return note
     }
@@ -57,43 +60,39 @@ export const createPractice = ({ onLearn }) => {
         return p
     }
 
-    // what the pet needs to make this hint simpler
-    const about = (n) => ({ problem: problems[curr].title, code: editor.getCode(), line: n })
-
-    const showLineHint = ({ text, line: n }) => {
-        const spot = n === -1 ? null : editor.markLine(n + 1)
-        window.dash.say({ mood: 'asking', text, spot, hint: about(n) })
+    const drawCode = (text) => {
+        const pre = document.createElement('pre')
+        pre.textContent = text
+        return pre
     }
 
-    const giveHint = async () => {
-        const { id, hints: lst } = problems[curr]
-
-        // after the written hints, point at the line that slows the code down, then ask the AI
-        if (hints >= lst.length) {
-            const lineHint = hints === lst.length ? await window.dash.getLineHint(id, editor.getCode()) : null
-            hints += 1
-            if (lineHint && lineHint.line !== -1) {
-                showLineHint(lineHint)
-                window.dash.recordHint(problems[curr].title, lineHint.text)
-            } else {
-                window.dash.askAi(id, editor.getCode())
-            }
-            return
+    // the pet says it, and a note keeps it on the page
+    const showCard = (card) => {
+        const { title, text, code: example, note, line: n, isBrief } = card
+        const parts = [line(text), ...(example ? [drawCode(example.replace(/^\s*\n/, ''))] : []), ...(note ? [line(note)] : [])]
+        // everything about one step stays together
+        const old = [...get('notes').children].pop()
+        if (!isBrief && title && old && old.dataset.title === title) {
+            old.append(...parts)
+            old.scrollIntoView({ block: 'nearest' })
+        } else if (!isBrief) {
+            addNote(...(title ? [line(title, 'name')] : []), ...parts).dataset.title = title || ''
         }
-        addNote(line(lst[hints]))
-        window.dash.say({ mood: 'asking', text: lst[hints], hint: about(-1) })
-        window.dash.recordHint(problems[curr].title, lst[hints])
-        hints += 1
+        const spot = n === undefined || n === -1 ? null : editor.markLine(n + 1)
+        window.dash.say({ ...card, spot })
     }
+
+    // the help depends on the code, the line the cursor is on and the last run
+    const sendSeen = (action = 'guide', text = '') => window.dash.sendSeen({
+        id: problems[curr].id, action, text, code: editor.getCode(), focus: editor.getFocus(), result
+    })
 
     const showSolution = async () => {
         const { solution, learn, time } = await window.dash.getSolution(problems[curr].id)
         const children = []
 
         if (solution) {
-            const pre = document.createElement('pre')
-            pre.textContent = solution.code
-            children.push(line(`${solution.idea} ${solution.time}, using only what you know.`), pre)
+            children.push(line(`${solution.idea} ${solution.time}, using only what you know.`), drawCode(solution.code))
         } else {
             children.push(line('Nothing fits what you know yet, and that is fine.'))
         }
@@ -129,13 +128,9 @@ export const createPractice = ({ onLearn }) => {
         const children = [marks, line(`${passed} of ${results.length} tests pass`)]
         const bad = results.find((ele) => !ele.ok)
         if (bad) {
-            const pre = document.createElement('pre')
-            pre.textContent = `${problems[curr].fn}(${bad.args.map(show).join(', ')})\nwanted ${show(bad.want)}, got ${bad.got}`
-            children.push(pre)
+            children.push(drawCode(`${problems[curr].fn}(${bad.args.map(show).join(', ')})\nwanted ${show(bad.want)}, got ${bad.got}`))
         } else if (printed) {
-            const pre = document.createElement('pre')
-            pre.textContent = printed
-            children.push(pre)
+            children.push(drawCode(printed))
         }
         get('results').replaceChildren(...children)
         return passed
@@ -157,12 +152,14 @@ export const createPractice = ({ onLearn }) => {
             if (ans.error) {
                 fails += 1
                 get('results').replaceChildren(line(ans.line ? `Line ${ans.line}: ${ans.error}` : ans.error, 'bad'))
+                result = 'runtime error'
                 window.dash.ran({ title: problems[curr].title, error: ans.error, spot: ans.line ? editor.markLine(ans.line) : null })
                 return
             }
 
             const passed = showResults(ans)
             fails = passed === ans.results.length ? 0 : fails + 1
+            result = fails > 0 ? 'wrong answer' : null
             window.dash.ran({ title: problems[curr].title, code: editor.getCode(), passed, total: ans.results.length, fails })
         } catch (err) {
             get('results').replaceChildren(line(`Python could not start. ${err.message}`, 'bad'))
@@ -175,7 +172,7 @@ export const createPractice = ({ onLearn }) => {
     const open = (i) => {
         curr = (i + problems.length) % problems.length
         fails = 0
-        hints = 0
+        result = null
         window.dash.clearPointer()
         const { id, title, text, example, start } = problems[curr]
         get('place').textContent = `${curr + 1} of ${problems.length}`
@@ -203,7 +200,7 @@ export const createPractice = ({ onLearn }) => {
     get('forward').addEventListener('click', () => open(curr + 1))
     get('actions').append(
         makeButton('Run', run, { color: GREEN, seed: 2 }),
-        makeButton('Hint', giveHint, { color: FRAME, seed: 5 }),
+        makeButton('Guide me', () => sendSeen('guide'), { color: FRAME, seed: 5 }),
         makeButton('Show a solution', showSolution, { color: FRAME, seed: 8 })
     )
     new ResizeObserver(drawFrame).observe(get('frame'))
@@ -214,7 +211,7 @@ export const createPractice = ({ onLearn }) => {
         editor.focus()
     }
 
-    window.dash.onAiHint(showLineHint)
+    window.dash.onCard(showCard)
 
-    return { setState, giveHint, start, openById, openByTitle, editor, run, open, showSolution }
+    return { setState, sendSeen, start, openById, openByTitle, editor, run, open, showSolution }
 }

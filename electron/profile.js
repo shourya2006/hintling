@@ -15,10 +15,10 @@ const bringOldData = () => {
 
 const readData = () => {
     try {
-        const { known = [], code = {}, ai = null, aiService = null, watch = null, theme = null } = JSON.parse(fs.readFileSync(filePath(), 'utf-8'))
-        return { known: known.filter((id) => roadmap.findTopic(id)), code, ai, aiService, watch, theme }
+        const { known = [], code = {}, ai = null, aiService = null, watch = null, theme = null, size = 1 } = JSON.parse(fs.readFileSync(filePath(), 'utf-8'))
+        return { known: known.filter((id) => roadmap.findTopic(id)), code, ai, aiService, watch, theme, size: Math.min(1, Math.max(0.4, Number(size) || 1)) }
     } catch (err) {
-        return { known: [], code: {}, ai: null, aiService: null, watch: null, theme: null }
+        return { known: [], code: {}, ai: null, aiService: null, watch: null, theme: null, size: 1 }
     }
 }
 

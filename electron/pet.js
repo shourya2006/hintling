@@ -1,15 +1,17 @@
 const { BrowserWindow, screen } = require('electron')
 const path = require('path')
 const { page } = require('./files')
+const { readData } = require('./profile')
 
-const WIDTH = 280
-const HEIGHT = 520
+const WIDTH = 400
+const HEIGHT = 690
 const GAP = 6
-const PET_X = 140
-const PET_Y = 390
+const SIDE = 10
+const HALF = 130
 
 let win = null
 let timers = []
+let size = 1
 
 const isAlive = () => win !== null && !win.isDestroyed()
 
@@ -23,15 +25,17 @@ const cornerSpot = () => {
 
 const center = () => {
     const { x, y } = cornerSpot()
-    return { x: x + PET_X, y: y + PET_Y }
+    return { x: x + WIDTH - SIDE - HALF * size, y: y + HEIGHT - HALF * size }
 }
 
-const showMood = (mood, text = '', buttons = []) => {
+const showCard = ({ mood = 'asking', text = '', buttons = [], ...card }) => {
     timers.forEach(clearTimeout)
     if (isAlive()) {
-        win.webContents.send('pet:mood', { mood, text, buttons })
+        win.webContents.send('pet:mood', { mood, text, buttons, ...card })
     }
 }
+
+const showMood = (mood, text, buttons) => showCard({ mood, text, buttons })
 
 const sayHello = () => {
     timers = [setTimeout(() => {
@@ -58,7 +62,16 @@ const goToCorner = () => {
     win.setPosition(x, y)
 }
 
+// the menu tells the page, and dragging tells us
+const setSize = (value, isFromMenu = false) => {
+    size = value
+    if (isFromMenu && isAlive()) {
+        win.webContents.send('pet:size', value)
+    }
+}
+
 const createPet = () => {
+    size = readData().size
     win = new BrowserWindow({
         width: WIDTH,
         height: HEIGHT,
@@ -72,6 +85,8 @@ const createPet = () => {
         maximizable: false,
         fullscreenable: false,
         skipTaskbar: true,
+        // the keyboard stays with the editor, so without this the first click would only wake the window
+        acceptFirstMouse: true,
         show: false,
         webPreferences: { preload: path.join(__dirname, 'preload/pet.js'), backgroundThrottling: false }
     })
@@ -94,9 +109,16 @@ const createPet = () => {
 }
 
 const setTouchable = (state) => {
-    if (isAlive()) {
+    if (isAlive() && !process.env.PET_CHECK) {
         win.setIgnoreMouseEvents(!state, { forward: true })
     }
 }
 
-module.exports = { createPet, showMood, setTouchable, center, cornerSpot }
+// the question is written, so the next key goes to the editor again
+const stopTyping = () => {
+    if (isAlive() && win.isFocused()) {
+        win.blur()
+    }
+}
+
+module.exports = { createPet, showMood, showCard, stopTyping, setTouchable, setSize, center, cornerSpot }

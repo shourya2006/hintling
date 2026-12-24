@@ -30,12 +30,12 @@ const SERVICES = {
         // each model has its own free limit, so checking does not use up the hints
         checker: 'openai/gpt-oss-20b',
         headers: bearer,
-        makeBody: (model, { system, input, schema, effort = 'low' }) => ({
+        makeBody: (model, { system, input, schema, effort = 'low', tokens = 2000 }) => ({
             model,
             messages: [{ role: 'system', content: system }, { role: 'user', content: input }],
-            max_completion_tokens: 2500,
+            max_completion_tokens: tokens,
             reasoning_effort: effort,
-            ...(schema ? { response_format: { type: 'json_schema', json_schema: { name: 'hints', strict: true, schema: closeObjects(schema) } } } : {})
+            ...(schema ? { response_format: { type: 'json_schema', json_schema: { name: 'answer', strict: true, schema: closeObjects(schema) } } } : {})
         }),
         readText: ({ choices = [] }) => (choices[0] && choices[0].message && choices[0].message.content) || ''
     },
@@ -44,12 +44,12 @@ const SERVICES = {
         url: 'https://api.x.ai/v1/responses',
         models: ['grok-4.3'],
         headers: bearer,
-        makeBody: (model, { system, input, schema }) => ({
+        makeBody: (model, { system, input, schema, tokens = 2000 }) => ({
             model,
             input: [{ role: 'system', content: system }, { role: 'user', content: input }],
-            max_output_tokens: 2000,
+            max_output_tokens: tokens,
             reasoning: { effort: 'none' },
-            ...(schema ? { text: { format: { type: 'json_schema', name: 'hints', strict: true, schema: closeObjects(schema) } } } : {})
+            ...(schema ? { text: { format: { type: 'json_schema', name: 'answer', strict: true, schema: closeObjects(schema) } } } : {})
         }),
         readText: ({ output = [] }) => output
             .filter((ele) => ele.type === 'message')
@@ -63,11 +63,11 @@ const SERVICES = {
         url: 'https://generativelanguage.googleapis.com/v1beta/interactions',
         models: ['gemini-3.6-flash', 'gemini-3.8-flash'],
         headers: (key) => ({ 'x-goog-api-key': key }),
-        makeBody: (model, { system, input, schema }) => ({
+        makeBody: (model, { system, input, schema, tokens = 2000 }) => ({
             model,
             system_instruction: system,
             input,
-            generation_config: { max_output_tokens: 2000, thinking_level: model === 'gemini-3.6-flash' ? 'minimal' : 'low' },
+            generation_config: { max_output_tokens: tokens, thinking_level: model === 'gemini-3.6-flash' ? 'minimal' : 'low' },
             ...(schema ? { response_format: { type: 'text', mime_type: 'application/json', schema } } : {})
         }),
         readText: ({ output_text: text, steps = [] }) => {
@@ -91,12 +91,18 @@ const guessService = (key) => {
     return null
 }
 
+// inside the app the key comes from a file, on a server from the environment
+let own = null
+const setKey = (data) => {
+    own = data
+}
+
 const findService = () => {
-    const key = process.env.AI_KEY || process.env.GEMINI_API_KEY || ''
+    const key = own ? own.key : process.env.AI_KEY || process.env.GEMINI_API_KEY || ''
     if (key === '') {
         return null
     }
-    const id = process.env.AI_SERVICE || guessService(key) || 'gemini'
+    const id = (own ? own.id : process.env.AI_SERVICE) || guessService(key) || 'gemini'
     return SERVICES[id] ? { ...SERVICES[id], id, key } : null
 }
 
@@ -117,6 +123,8 @@ const callModel = async (service, model, request) => {
     if (res.status === 402) return { error: 'no-credit' }
     if (res.status === 429) return { error: 'limit' }
     if (res.status === 503) return { error: 'busy' }
+    // Groq says this when the model did not keep to the wanted form
+    if (res.status === 400) return { error: 'bad-form' }
     if (!res.ok) return { error: `ai-${res.status}` }
 
     const data = await res.json().catch(() => null)
@@ -156,8 +164,8 @@ const callAi = (request) => new Promise((res) => {
         running += 1
 
         let ans = await callModel(service, model, request)
-        if (ans.error === 'busy' && !done) {
-            await wait(PAUSE)
+        if (['busy', 'bad-form'].includes(ans.error) && !done) {
+            await wait(ans.error === 'busy' ? PAUSE : 0)
             ans = await callModel(service, model, request)
         }
         running -= 1
@@ -177,4 +185,4 @@ const callAi = (request) => new Promise((res) => {
     start()
 })
 
-module.exports = { callAi, findService, guessService, SERVICES }
+module.exports = { callAi, setKey, findService, guessService, SERVICES }

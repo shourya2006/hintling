@@ -1,7 +1,11 @@
-// asks the AI server for a hint. Any problem returns null, and the written hints are used instead
+// asks the AI for steps, a check or an answer. Any problem gives back { error }.
+// With a key on this Mac the app asks by itself, otherwise it uses a server
 const fs = require('fs')
 const path = require('path')
+const { parseEnv } = require('util')
 const { app } = require('electron')
+const { handle } = require('../server/handler')
+const { setKey } = require('../server/ai')
 
 const LIMIT = 30000
 
@@ -13,38 +17,53 @@ const readSettings = () => {
     }
 }
 
-const findUrl = () => process.env.TUTOR_URL || readSettings().url || 'http://127.0.0.1:8787'
+// saved by npm run key. Read every time, so a new key works at once
+const readKey = () => {
+    if (process.env.PET_CHECK) {
+        return null
+    }
+    try {
+        const { AI_KEY: key, AI_SERVICE: id } = parseEnv(fs.readFileSync(path.join(app.getPath('userData'), 'ai.env'), 'utf-8'))
+        return key ? { key, id } : null
+    } catch (err) {
+        return null
+    }
+}
 
-// the name of the AI service, or null when the server or its key is missing
+const send = async (method, body) => {
+    const { url = process.env.TUTOR_URL, code: appCode = '' } = readSettings()
+    const own = url ? null : readKey()
+    if (own) {
+        setKey(own)
+        return handle({ method, headers: {}, who: 'this Mac', isLocal: true, body })
+    }
+    const res = await fetch(url || 'http://127.0.0.1:8787', {
+        method,
+        headers: { 'content-type': 'application/json', 'x-app-code': appCode },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+        signal: AbortSignal.timeout(body ? LIMIT : 4000)
+    })
+    return { status: res.status, json: await res.json() }
+}
+
+// the name of the AI service, or null when there is no key
 const findService = async () => {
     try {
-        const res = await fetch(findUrl(), { signal: AbortSignal.timeout(4000) })
-        return res.ok ? (await res.json()).service : null
+        const { status, json } = await send('GET')
+        return status === 200 ? json.service : null
     } catch (err) {
         return null
     }
 }
 
-const askHint = async ({ code, problem, language, result, avoid, simpler, goal, step }, known) => {
-    const { code: appCode = '' } = readSettings()
+// type is path, check or ask
+const askTutor = async (type, { code, problem, language, result, known, goal, part, step, question, talk, isQuiet }) => {
     try {
-        const res = await fetch(findUrl(), {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', 'x-app-code': appCode },
-            body: JSON.stringify({ code, problem, language, result, known, avoid, simpler, goal, step }),
-            signal: AbortSignal.timeout(LIMIT)
-        })
-        if (!res.ok) {
-            return null
-        }
-        const { text, line, done, needs } = await res.json()
-        if (done === true || typeof needs === 'string') {
-            return { done, needs }
-        }
-        return typeof text === 'string' ? { text, line: Number.isInteger(line) ? line : -1 } : null
+        const { status, json } = await send('POST', { type, code: code || '', problem, language, result, known, goal, part, step, question, talk, isQuiet })
+        return status === 200 ? json : { error: json.error }
     } catch (err) {
-        return null
+        return { error: 'offline' }
     }
 }
 
-module.exports = { askHint, findService }
+module.exports = { askTutor, findService }

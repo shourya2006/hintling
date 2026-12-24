@@ -9,8 +9,15 @@
 <body>
     <div id="bubble">
         <svg class="sketch" aria-hidden="true"></svg>
-        <p aria-live="polite"></p>
+        <h2></h2>
+        <p class="text" aria-live="polite"></p>
+        <pre></pre>
+        <p class="note"></p>
         <div id="choices"></div>
+        <form id="ask">
+            <svg aria-hidden="true"></svg>
+            <input type="text" maxlength="300" placeholder="Ask me anything" aria-label="Ask me anything" autocomplete="off" spellcheck="false">
+        </form>
     </div>
     <canvas id="pet" role="img" aria-label="Furry tutor pet"></canvas>
     <svg id="sparks" aria-hidden="true"></svg>
