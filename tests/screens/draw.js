@@ -1,0 +1,15 @@
+// Draws the sample screens as pictures: npx electron tests/screens/draw.js
+const { app, BrowserWindow } = require('electron')
+const fs = require('fs')
+const path = require('path')
+const samples = require('./samples')
+
+app.whenReady().then(async () => {
+    const win = new BrowserWindow({ width: 1280, height: 800, show: false, webPreferences: { offscreen: { deviceScaleFactor: 2 } } })
+    for (const { name, html } of samples) {
+        await win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent('<meta charset="utf-8">' + html))
+        await new Promise((done) => setTimeout(done, 350))
+        fs.writeFileSync(path.join(__dirname, `${name}.png`), (await win.webContents.capturePage()).toPNG())
+    }
+    app.quit()
+})

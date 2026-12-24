@@ -1,0 +1,45 @@
+@import '@fontsource/patrick-hand/latin-400.css';
+
+:root {
+    --ink: #1d2b28;
+    --quiet: #7b8986;
+    --green: #2fae88;
+    --coral: #e8573a;
+    --paper: #ffffff;
+}
+
+body {
+    margin: 0;
+    color: var(--ink);
+    font: 18px/1.35 'Patrick Hand', 'Comic Sans MS', sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.doodle-button {
+    position: relative;
+    padding: 5px 15px 6px;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+}
+
+.doodle-button svg,
+.sketch {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    z-index: -1;
+    pointer-events: none;
+}
+
+.doodle-button { isolation: isolate; }
+.doodle-button:hover { color: var(--coral); }
+.doodle-button:active { transform: translateY(1px) rotate(-0.6deg); }
+
+:focus { outline: none; }
+.doodle-button:focus-visible { text-decoration: underline wavy var(--coral) 1.5px; text-underline-offset: 4px; }

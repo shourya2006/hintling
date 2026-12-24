@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:">
+    <title>Hintling</title>
+    <link rel="stylesheet" href="./dashboard.css">
+</head>
+<body>
+    <header>
+        <nav>
+            <button class="tab" data-view="map">Map</button>
+            <button class="tab" data-view="practice">Practice</button>
+        </nav>
+    </header>
+
+    <main id="map-view" hidden>
+        <section class="next">
+            <h1></h1>
+            <p></p>
+            <div class="row"></div>
+        </section>
+        <svg id="map" role="group" aria-label="Topic map"></svg>
+    </main>
+
+    <main id="learn-view" hidden>
+        <button class="arrow" id="leave" aria-label="Back to the map">← Map</button>
+        <div class="columns">
+            <section id="lesson"></section>
+            <section id="quiz"></section>
+        </div>
+    </main>
+
+    <main id="practice-view" hidden>
+        <section class="question">
+            <div class="picker">
+                <button class="arrow" id="back" aria-label="Previous problem">←</button>
+                <span id="place"></span>
+                <button class="arrow" id="forward" aria-label="Next problem">→</button>
+            </div>
+            <h1 id="title"></h1>
+            <p id="text"></p>
+            <pre id="example"></pre>
+            <div id="notes" aria-live="polite"></div>
+        </section>
+        <section class="work">
+            <div id="frame">
+                <svg class="sketch" aria-hidden="true"></svg>
+                <div id="editor"></div>
+            </div>
+            <div class="row" id="actions"></div>
+            <div id="results" aria-live="polite"></div>
+        </section>
+    </main>
+    <script type="module" src="./main.js"></script>
+</body>
+</html>

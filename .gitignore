@@ -1,0 +1,9 @@
+node_modules/
+dist/
+release/
+.env
+.env*.local
+.DS_Store
+src/public/pyodide/
+server/.env
+PLAN.md

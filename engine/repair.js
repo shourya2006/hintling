@@ -1,0 +1,98 @@
+// fixes the usual mistakes made when code is read from a picture
+
+const KEYWORDS = ['if', 'elif', 'for', 'while', 'return', 'in', 'and', 'or', 'not', 'is', 'else', 'switch', 'catch', 'yield', 'lambda']
+
+const count = (text, letter) => text.split(letter).length - 1
+const depth = (line) => line.length - line.trimStart().length
+
+const fixSpaces = (text) => text
+    .replace(/ +([;,])/g, '$1')
+    .replace(/\) :$/, '):')
+    .replace(/([a-zA-Z_)\]])\. ([a-zA-Z_]\w*\()/g, '$1.$2')
+    .replace(/([\w.]+) \(/g, (all, word) => {
+        if (!/^[a-zA-Z_]/.test(word) || KEYWORDS.includes(word)) {
+            return all
+        }
+        return `${word}(`
+    })
+
+const fixLetters = (text) => text
+    .replace(/[øØ]/g, '0')
+    .replace(/‹/g, '<')
+    .replace(/›/g, '>')
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/\b[1I]st\b/g, 'lst')
+    .replace(/\breturn [lI|](\w), (\w)[lI|]$/, 'return [$1, $2]')
+    .replace(/^(\s*)det (\w+\(.*:)$/, '$1def $2')
+
+// [ and ] are often read as l or I
+const fixBrackets = (line) => {
+    let text = line
+    const tooManyClosed = () => count(text, ']') > count(text, '[')
+    const tooManyOpen = () => count(text, '[') > count(text, ']')
+
+    if (tooManyClosed()) text = text.replace(/(\w)[lI|](\w+)\]/, '$1[$2]')
+    if (tooManyClosed()) text = text.replace(/\[I\] for/, '[[] for')
+    if (tooManyOpen()) text = text.replace(/(\w)[lI|]\]/, '$1]]')
+    if (tooManyOpen()) text = text.replace(/(\w)[lI|]$/, '$1]')
+    return text
+}
+
+// a lone } is often missed, but the indentation shows where it has to be
+const addBraces = (lines) => {
+    const st = []
+
+    return lines.map((line, i) => {
+        const curr = line.replace(/(=>|\)) ?[f1I(]$/, '$1 {')
+        const text = curr.trim()
+        const top = st[st.length - 1]
+
+        if (text === '') {
+            if (st.length === 0) {
+                return line
+            }
+            const next = lines.slice(i + 1).find((ele) => ele.trim() !== '')
+            if (next !== undefined && depth(next) > top) {
+                return line
+            }
+            if (next !== undefined && depth(next) === top && next.trim().startsWith('}')) {
+                return line
+            }
+            st.pop()
+            return ' '.repeat(top) + '}'
+        }
+
+        if (text.startsWith('}')) st.pop()
+        if (text.endsWith('{')) st.push(depth(curr))
+        return curr
+    })
+}
+
+const repair = (lines) => {
+    const ans = lines.map((line) => fixBrackets(fixSpaces(fixLetters(line))))
+    const isPython = ans.some((line) => /^\s*(def|elif)\b/.test(line))
+    const hasBraces = ans.some((line) => /\{\s*$/.test(line))
+    return hasBraces && !isPython ? addBraces(ans) : ans
+}
+
+// two readings of the same line: keep the one whose brackets make more sense
+const pickLine = (close, far) => {
+    if (far === undefined || Math.abs(close.trim().length - far.trim().length) > 2) {
+        return close
+    }
+
+    const score = (line) => {
+        let total = 0
+        const pairs = ['()', '[]', '{}']
+        pairs.forEach(([a, b]) => {
+            const x = count(line, a)
+            const y = count(line, b)
+            total += x + y - Math.abs(x - y) * 3
+        })
+        return total
+    }
+    return score(far) > score(close) ? far : close
+}
+
+module.exports = { repair, pickLine, depth }
