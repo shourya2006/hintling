@@ -15,10 +15,10 @@ const bringOldData = () => {
 
 const readData = () => {
     try {
-        const { known = [], code = {}, ai = null } = JSON.parse(fs.readFileSync(filePath(), 'utf-8'))
-        return { known: known.filter((id) => roadmap.findTopic(id)), code, ai }
+        const { known = [], code = {}, ai = null, aiService = null, watch = null, theme = null } = JSON.parse(fs.readFileSync(filePath(), 'utf-8'))
+        return { known: known.filter((id) => roadmap.findTopic(id)), code, ai, aiService, watch, theme }
     } catch (err) {
-        return { known: [], code: {}, ai: null }
+        return { known: [], code: {}, ai: null, aiService: null, watch: null, theme: null }
     }
 }
 
@@ -40,11 +40,7 @@ const saveCode = (id, code) => {
     writeData(data)
 }
 
-// true or false once the person has answered, null before that
-const setAi = (state) => {
-    const data = readData()
-    data.ai = state
-    writeData(data)
-}
+// ai and watch are true or false once the person has answered, and null before that
+const save = (data) => writeData({ ...readData(), ...data })
 
-module.exports = { bringOldData, readData, setKnown, saveCode, setAi }
+module.exports = { bringOldData, readData, setKnown, saveCode, save }

@@ -4,6 +4,8 @@
 //
 // Commands (one per line):
 //   read              read the window in front
+//   title             only the name of the window in front, not what is in it
+//   peek              has the window changed since the last peek?
 //   zoom x y w h      read one part of the last picture again, twice as big
 //   picture <file>    read a saved picture instead, for testing
 //   warm              load the text reader early, because the first use is slow
@@ -75,22 +77,68 @@ func readText(_ image: CGImage) throws -> [String: Any] {
     return ["width": width, "height": height, "words": words]
 }
 
+func findFrontWindow() async throws -> (NSRunningApplication, SCWindow)? {
+    guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+    let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+    // the biggest normal window of the app in front
+    let window = content.windows
+        .filter { $0.owningApplication?.processID == app.processIdentifier && $0.windowLayer == 0 }
+        .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+    guard let window else { return nil }
+    return (app, window)
+}
+
+func sendTitle() async {
+    guard CGPreflightScreenCaptureAccess(), let (app, window) = try? await findFrontWindow() else {
+        send(["type": "text", "error": "no-window"])
+        return
+    }
+    send(["type": "text", "app": app.bundleIdentifier ?? "", "title": window.title ?? ""])
+}
+
+// a tiny grey copy of the window is enough to see that something moved
+var lastPeek: [UInt8] = []
+
+func peek() async {
+    let width = 160, height = 100
+    guard CGPreflightScreenCaptureAccess(), let (_, window) = try? await findFrontWindow() else {
+        send(["type": "text", "error": "no-window"])
+        return
+    }
+    let setup = SCStreamConfiguration()
+    setup.width = width * 4
+    setup.height = height * 4
+    setup.showsCursor = false
+    let filter = SCContentFilter(desktopIndependentWindow: window)
+    var pixels = [UInt8](repeating: 0, count: width * height)
+    guard let image = try? await SCScreenshotManager.captureImage(contentFilter: filter, configuration: setup),
+          let context = CGContext(
+            data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else {
+        send(["type": "text", "error": "no-picture"])
+        return
+    }
+    context.interpolationQuality = .medium
+    context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+    // one or two changed dots are just the blinking text cursor
+    var count = 0
+    if lastPeek.count == pixels.count {
+        for i in 0..<pixels.count where abs(Int(pixels[i]) - Int(lastPeek[i])) > 10 { count += 1 }
+    } else {
+        count = pixels.count
+    }
+    lastPeek = pixels
+    send(["type": "text", "changed": count > 3])
+}
+
 func readFrontWindow() async {
     guard CGPreflightScreenCaptureAccess() else {
         send(["type": "text", "error": "no-permission"])
         return
     }
-    guard let app = NSWorkspace.shared.frontmostApplication else {
-        send(["type": "text", "error": "no-window"])
-        return
-    }
     do {
-        let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
-        // the biggest normal window of the app in front
-        let window = content.windows
-            .filter { $0.owningApplication?.processID == app.processIdentifier && $0.windowLayer == 0 }
-            .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
-        guard let window else {
+        guard let (app, window) = try await findFrontWindow() else {
             send(["type": "text", "error": "no-window"])
             return
         }
@@ -149,12 +197,24 @@ let watcher = NSWorkspace.shared.notificationCenter.addObserver(
 }
 sendApp(NSWorkspace.shared.frontmostApplication)
 
+// finish one command before the next, so answers always come back in order
+func runNow(_ work: @escaping () async -> Void) {
+    let done = DispatchSemaphore(value: 0)
+    Task {
+        await work()
+        done.signal()
+    }
+    done.wait()
+}
+
 Thread.detachNewThread {
     while let line = readLine() {
         let parts = line.split(separator: " ", maxSplits: 1).map(String.init)
         let rest = parts.count > 1 ? parts[1] : ""
         switch parts.first {
-        case "read": Task { await readFrontWindow() }
+        case "read": runNow(readFrontWindow)
+        case "title": runNow(sendTitle)
+        case "peek": runNow(peek)
         case "zoom": zoom(rest.split(separator: " ").compactMap { Double($0) })
         case "picture": readPicture(rest)
         case "warm": warmUp()

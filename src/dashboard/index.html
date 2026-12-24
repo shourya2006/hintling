@@ -11,7 +11,9 @@
         <nav>
             <button class="tab" data-view="map">Map</button>
             <button class="tab" data-view="practice">Practice</button>
+            <button class="tab" data-view="history">History</button>
         </nav>
+        <button id="theme"></button>
     </header>
 
     <main id="map-view" hidden>
@@ -29,6 +31,18 @@
             <section id="lesson"></section>
             <section id="quiz"></section>
         </div>
+    </main>
+
+    <main id="history-view" hidden>
+        <div class="top">
+            <div>
+                <h1>Welcome back!</h1>
+                <p class="summary quiet"></p>
+            </div>
+            <div class="when row"></div>
+        </div>
+        <div class="list"></div>
+        <button class="clear">Clear history</button>
     </main>
 
     <main id="practice-view" hidden>

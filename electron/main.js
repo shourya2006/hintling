@@ -5,8 +5,10 @@ const { createPet, showMood, setTouchable } = require('./pet')
 const { pointAt, hidePointer, closePointer } = require('./pointer')
 const { createReader } = require('./reader')
 const { createLook } = require('./look')
+const { createWatcher } = require('./watcher')
 const dashboard = require('./dashboard')
 const profile = require('./profile')
+const history = require('./history')
 const { helpWith, answerAi } = require('./helper')
 const { findApp } = require('../engine/editors')
 
@@ -16,17 +18,24 @@ let pet = null
 let tray = null
 let reader = null
 let look = null
+let watcher = null
 let quitting = false
 const visited = new Set()
 
 const buildMenu = () => Menu.buildFromTemplate([
     { label: 'Look at my code', accelerator: 'Control+Alt+H', click: look },
     { label: 'Open dashboard', click: () => dashboard.openDashboard() },
+    { label: 'Watch while I code', type: 'checkbox', checked: profile.readData().watch === true, click: ({ checked }) => setWatching(checked) },
     { label: 'Use AI hints', type: 'checkbox', checked: profile.readData().ai === true, click: ({ checked }) => setAi(checked) },
     { type: 'separator' },
     { label: pet.isVisible() ? 'Hide pet' : 'Show pet', click: togglePet },
     { label: 'Quit', role: 'quit' }
 ])
+
+const setWatching = (state) => {
+    watcher.setWatching(state)
+    tray.setContextMenu(buildMenu())
+}
 
 const setAi = (state) => {
     answerAi(state)
@@ -55,7 +64,7 @@ const onApp = ({ app: bundle }) => {
     showMood('watching', `${name}? Good, I can help you here.`)
 }
 
-const onRun = ({ passed, total, fails, error, spot }) => {
+const onRun = ({ title, passed, total, fails, error, spot }) => {
     if (error) {
         showMood('worried', error)
         if (spot) {
@@ -65,6 +74,7 @@ const onRun = ({ passed, total, fails, error, spot }) => {
     }
     hidePointer()
     if (passed === total) {
+        history.record({ type: 'solved', place: 'Practice', problem: title })
         showMood('happy', 'Every test passes! Well done.')
     } else if (fails >= 3) {
         showMood('worried', "That's three tries. Want a nudge?", [['Yes, a hint', 'hint'], ['Not now', 'close']])
@@ -78,6 +88,10 @@ const actions = {
     dashboard: () => dashboard.openDashboard(),
     hint: () => dashboard.send('dash:hint'),
     close: () => showMood('watching'),
+    help: () => watcher.help(),
+    refuse: () => watcher.refuse(),
+    watchYes: () => setWatching(true),
+    watchNo: () => setWatching(false),
     aiYes: () => setAi(true),
     aiNo: () => setAi(false)
 }
@@ -93,18 +107,34 @@ const listen = () => {
         profile.setKnown(id, state)
         return dashboard.getState()
     })
-    ipcMain.handle('dash:solution', (event, id) => dashboard.getSolution(id))
+    ipcMain.handle('dash:solution', (event, id) => {
+        const ans = dashboard.getSolution(id)
+        if (ans && ans.solution) {
+            history.record({ type: 'answer', place: 'Practice', problem: ans.title })
+        }
+        return ans
+    })
+    ipcMain.handle('dash:history', () => history.getHistory())
+    ipcMain.on('dash:hint', (event, title, text) => history.record({ type: 'hint', place: 'Practice', problem: title, text }))
+    ipcMain.on('dash:solved', (event, id) => history.markSolved(id))
+    ipcMain.on('dash:clearHistory', history.clearHistory)
+    history.watchHistory(() => dashboard.send('dash:historyChanged'))
     ipcMain.handle('dash:lineHint', (event, id, code) => dashboard.getLineHint(id, code))
     ipcMain.handle('dash:lesson', (event, id) => dashboard.getLesson(id))
     ipcMain.on('dash:askAi', (event, id, code) => {
         const problem = dashboard.getState().problems.find((ele) => ele.id === id)
         if (problem) {
-            const seen = { place: 'dashboard', problem: problem.title, language: 'Python', code, result: null, skipWritten: true }
+            const seen = { place: 'Practice', problem: problem.title, language: 'Python', code, result: null, onlyAi: true }
             helpWith(seen, (hint) => dashboard.send('dash:aiHint', hint))
         }
     })
     ipcMain.on('dash:code', (event, id, code) => profile.saveCode(id, code))
     ipcMain.on('dash:clear', hidePointer)
+    ipcMain.on('dash:theme', (event, theme) => {
+        if (theme === 'dark' || theme === 'light') {
+            profile.save({ theme })
+        }
+    })
     ipcMain.on('dash:video', (event, id) => dashboard.openVideo(id))
     ipcMain.on('dash:run', (event, data) => onRun(data))
     ipcMain.on('dash:say', (event, { mood, text, spot }) => {
@@ -129,6 +159,8 @@ app.whenReady().then(() => {
     reader = createReader(HELPER, onApp)
     reader.warmUp()
     look = createLook(reader)
+    // the dot in the menu bar shows that it is watching right now
+    watcher = createWatcher(reader, { onState: (state) => tray.setTitle(state ? '{ • }' : '{ }') })
     listen()
 
     tray = new Tray(nativeImage.createEmpty())

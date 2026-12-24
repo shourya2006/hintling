@@ -1,4 +1,4 @@
-import { drawBox, makeButton, newSvg, pen, small, CORAL, GREEN, INK } from '../doodle/doodle.js'
+import { drawBox, makeButton, newSvg, pen, small, CORAL, GREEN, FRAME } from '../doodle/doodle.js'
 import { createEditor } from './editor.js'
 import { createPython } from './python.js'
 
@@ -71,6 +71,7 @@ export const createPractice = ({ onLearn }) => {
             hints += 1
             if (lineHint && lineHint.line !== -1) {
                 showLineHint(lineHint)
+                window.dash.recordHint(problems[curr].title, lineHint.text)
             } else {
                 window.dash.askAi(id, editor.getCode())
             }
@@ -78,6 +79,7 @@ export const createPractice = ({ onLearn }) => {
         }
         addNote(line(lst[hints]))
         window.dash.say({ mood: 'asking', text: lst[hints] })
+        window.dash.recordHint(problems[curr].title, lst[hints])
         hints += 1
     }
 
@@ -152,13 +154,13 @@ export const createPractice = ({ onLearn }) => {
             if (ans.error) {
                 fails += 1
                 get('results').replaceChildren(line(ans.line ? `Line ${ans.line}: ${ans.error}` : ans.error, 'bad'))
-                window.dash.ran({ error: ans.error, spot: ans.line ? editor.markLine(ans.line) : null })
+                window.dash.ran({ title: problems[curr].title, error: ans.error, spot: ans.line ? editor.markLine(ans.line) : null })
                 return
             }
 
             const passed = showResults(ans)
             fails = passed === ans.results.length ? 0 : fails + 1
-            window.dash.ran({ passed, total: ans.results.length, fails })
+            window.dash.ran({ title: problems[curr].title, passed, total: ans.results.length, fails })
         } catch (err) {
             get('results').replaceChildren(line(`Python could not start. ${err.message}`, 'bad'))
         } finally {
@@ -182,6 +184,7 @@ export const createPractice = ({ onLearn }) => {
         editor.setCode(code[id] || start)
     }
 
+    const openByTitle = (title) => open(Math.max(0, problems.findIndex((ele) => ele.title === title)))
     const openById = (id) => open(problems.findIndex((ele) => ele.id === id))
 
     const setState = (state) => {
@@ -197,8 +200,8 @@ export const createPractice = ({ onLearn }) => {
     get('forward').addEventListener('click', () => open(curr + 1))
     get('actions').append(
         makeButton('Run', run, { color: GREEN, seed: 2 }),
-        makeButton('Hint', giveHint, { color: INK, seed: 5 }),
-        makeButton('Show a solution', showSolution, { color: INK, seed: 8 })
+        makeButton('Hint', giveHint, { color: FRAME, seed: 5 }),
+        makeButton('Show a solution', showSolution, { color: FRAME, seed: 8 })
     )
     new ResizeObserver(drawFrame).observe(get('frame'))
 
@@ -210,5 +213,5 @@ export const createPractice = ({ onLearn }) => {
 
     window.dash.onAiHint(showLineHint)
 
-    return { setState, giveHint, start, openById, editor, run, open, showSolution }
+    return { setState, giveHint, start, openById, openByTitle, editor, run, open, showSolution }
 }

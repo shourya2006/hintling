@@ -1,0 +1,92 @@
+const { test } = require('node:test')
+const assert = require('node:assert')
+const { createWatch } = require('../engine/watch')
+const { getHints, findMistakes, hasStarted, sameCode, findChange } = require('../engine/hint')
+
+const EMPTY = 'class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        '
+const BUGGY = 'class Solution:\n    def twoSum(self, nums, target):\n        for i in range(len(nums)):\n            for j in range(len(nums)):\n                if nums[i] + nums[j] = target:\n                    return [i, j]'
+const FIXED = BUGGY.replace('for j in range(len(nums))', 'for j in range(i + 1, len(nums))')
+const screen = (code, result = null, extra = {}) => ({ place: 'LeetCode', problem: 'Two Sum', code, result, contest: false, ...extra })
+const MINUTE = 60000
+
+test('an empty function has not started, real code has', () => {
+    assert.ok(!hasStarted(EMPTY))
+    assert.ok(!hasStarted('class Solution {\npublic:\n    vector<int> twoSum(vector<int>& nums, int target) {\n        \n    }\n};'))
+    assert.ok(hasStarted(BUGGY))
+    assert.ok(hasStarted('def f(x):\n    return x'))
+})
+
+test('points at the loop that starts from the same place, and not after it is fixed', () => {
+    const [found] = findMistakes(BUGGY)
+    assert.match(found.text, /same number/)
+    assert.strictEqual(found.line, 3)
+    assert.deepStrictEqual(findMistakes(FIXED), [])
+    assert.deepStrictEqual(findMistakes(BUGGY.replace('if nums[i]', 'if i != j and nums[i]')), [])
+    assert.match(findMistakes('def f(nums):\n    ans = 0\n    for num in nums:\n        ans += num')[0].text, /give back/)
+})
+
+// what happened to the user: the same hint before and after pasting code
+test('the hint changes once there is code', () => {
+    const before = getHints(screen(EMPTY), ['arrays'])
+    const after = getHints(screen(BUGGY), ['arrays'])
+    assert.match(before[0].text, /^Pick one number/)
+    assert.ok(after.every((ele) => ele.text !== before[0].text))
+    assert.strictEqual(after[0].line, 3)
+    const texts = after.map((ele) => ele.text)
+    assert.strictEqual(new Set(texts).size, texts.length)
+})
+
+test('says hello once, then stays quiet while you type', () => {
+    const watch = createWatch()
+    assert.strictEqual(watch.feed(screen(EMPTY), 0).type, 'hello')
+    for (let i = 1; i <= 20; i++) {
+        const event = watch.feed(screen(EMPTY + 'x'.repeat(i)), i * 3000)
+        assert.strictEqual(event.type, 'changed')
+    }
+})
+
+test('speaks about a mistake after a short pause, once', () => {
+    const watch = createWatch()
+    watch.feed(screen(EMPTY), 0)
+    watch.feed(screen(BUGGY), 5000)
+    assert.strictEqual(watch.feed(screen(BUGGY), 10000), null)
+    const event = watch.feed(screen(BUGGY), 18000)
+    assert.deepStrictEqual(event, { type: 'spotted', line: 3 })
+    assert.strictEqual(watch.feed(screen(BUGGY), 60000), null)
+})
+
+test('offers help on a failed run, and on a long pause', () => {
+    const watch = createWatch()
+    watch.feed(screen(FIXED), 0)
+    assert.strictEqual(watch.feed(screen(FIXED, 'wrong answer'), 5000).type, 'failed')
+    assert.strictEqual(watch.feed(screen(FIXED, 'wrong answer'), 8000), null)
+    assert.strictEqual(watch.feed(screen(FIXED, 'wrong answer'), 5 * MINUTE).type, 'idle')
+    assert.strictEqual(watch.feed(screen(FIXED, 'accepted'), 6 * MINUTE).type, 'accepted')
+    assert.strictEqual(watch.feed(screen(FIXED, 'accepted'), 30 * MINUTE), null)
+})
+
+test('two "not now" make it quiet, except for every third failure', () => {
+    const watch = createWatch()
+    watch.feed(screen(FIXED), 0)
+    watch.refuse()
+    watch.refuse()
+    assert.strictEqual(watch.feed(screen(FIXED), 20 * MINUTE), null)
+    const events = []
+    for (let i = 1; i <= 3; i++) {
+        events.push(watch.feed(screen(FIXED, 'wrong answer'), (20 + i) * MINUTE))
+        watch.feed(screen(FIXED, null), (20 + i) * MINUTE + 5000)
+    }
+    assert.deepStrictEqual(events.map((ele) => ele && ele.type), [null, null, 'failed'])
+})
+
+test('says one thing in a contest, then nothing at all', () => {
+    const watch = createWatch()
+    const contest = (code, result) => screen(code, result, { contest: true })
+    assert.strictEqual(watch.feed(contest(EMPTY), 0).type, 'contest')
+    assert.strictEqual(watch.feed(contest(BUGGY, 'wrong answer'), 60 * MINUTE), null)
+})
+
+test('a misread symbol is not a change', () => {
+    assert.ok(sameCode(BUGGY, BUGGY.replace('] = target', '] == target')))
+    assert.strictEqual(findChange(BUGGY, FIXED), 3)
+})

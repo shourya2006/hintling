@@ -27,8 +27,9 @@ const ask = (body = {}, headers = {}, who = 'me') => handle({ method: 'POST', he
 
 before(async () => {
     await new Promise((res) => google.listen(0, '127.0.0.1', res))
-    process.env.GEMINI_URL = `http://127.0.0.1:${google.address().port}/`
-    process.env.GEMINI_API_KEY = 'fake-key-for-tests'
+    process.env.AI_URL = `http://127.0.0.1:${google.address().port}/`
+    process.env.AI_KEY = 'fake-key-for-tests'
+    process.env.AI_SERVICE = 'gemini'
     process.env.LOCAL_ONLY = 'yes'
 })
 after(() => google.close())
@@ -37,6 +38,8 @@ beforeEach(() => {
     seen.length = 0
     visits.clear()
     delete process.env.APP_CODE
+    process.env.AI_KEY = 'fake-key-for-tests'
+    process.env.AI_SERVICE = 'gemini'
 })
 
 test('a good question reaches the student, with the right line', async () => {
@@ -92,6 +95,33 @@ test('waits and tries once more when Google is busy', async () => {
     const { status } = await ask()
     assert.strictEqual(status, 200)
     assert.deepStrictEqual(seen.map((ele) => ele.body.model), ['gemini-3.6-flash', 'gemini-3.6-flash'])
+})
+
+test('works with Groq and Grok in their own formats', async () => {
+    const text = JSON.stringify({ questions: [{ question: 'What does each turn look for?', line: 2 }] })
+
+    process.env.AI_SERVICE = 'groq'
+    que.push({ json: { choices: [{ message: { content: text } }] } })
+    assert.strictEqual((await ask()).json.text, 'What does each turn look for?')
+    assert.strictEqual(seen[0].headers.authorization, 'Bearer fake-key-for-tests')
+    assert.strictEqual(seen[0].body.response_format.json_schema.strict, true)
+    assert.strictEqual(seen[0].body.response_format.json_schema.schema.properties.questions.items.additionalProperties, false)
+
+    process.env.AI_SERVICE = 'grok'
+    que.push({ json: { output: [{ type: 'reasoning' }, { type: 'message', content: [{ type: 'output_text', text }] }] } })
+    assert.strictEqual((await ask()).json.text, 'What does each turn look for?')
+    assert.deepStrictEqual(seen[1].body.reasoning, { effort: 'none' })
+})
+
+test('the app can ask which service it is, but never sees the key', async () => {
+    delete process.env.AI_SERVICE
+    const who = async (key) => {
+        process.env.AI_KEY = key
+        return handle({ method: 'GET', headers: {}, who: 'me' })
+    }
+    assert.deepStrictEqual((await who('gsk_x')).json, { service: 'Groq' })
+    assert.deepStrictEqual((await who('xai-x')).json, { service: 'Grok' })
+    assert.deepStrictEqual((await who('')).json, { service: null })
 })
 
 test('a broken answer, a bad key or a cut-off answer gives a clear error and never the key', async () => {

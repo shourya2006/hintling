@@ -1,10 +1,15 @@
 import rough from 'roughjs'
 
 // Everything hand-drawn comes from here, so the whole app shares one pen.
-export const INK = '#1d2b28'
-export const GREEN = '#2fae88'
-export const CORAL = '#e8573a'
-export const QUIET = '#b4bfbc'
+// The colours are named in doodle.css, so they can change with the theme
+export const INK = 'var(--ink)'
+export const GREEN = 'var(--green)'
+export const CORAL = 'var(--coral)'
+export const QUIET = 'var(--faint)'
+export const PAPER = 'var(--paper)'
+export const LINE = 'var(--line)'
+export const FRAME = 'var(--frame)'
+export const CARD = 'var(--card)'
 
 // "Two pointers" -> "two pointers" inside a sentence, but "1-D DP" stays
 export const small = (name) => (/^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name)
@@ -27,13 +32,13 @@ const boxPath = (w, h, r, tail) => {
     return `M ${r} 0 L ${w - r} 0 Q ${w} 0 ${w} ${r} L ${w} ${h - r} Q ${w} ${h} ${w - r} ${h} ${bottom} L ${r} ${h} Q 0 ${h} 0 ${h - r} L 0 ${r} Q 0 0 ${r} 0 Z`
 }
 
-export const drawBox = (svg, w, h, { seed = 1, radius = 14, tail = 0, color = INK, fill = '#ffffff', width = 1.7 } = {}) => {
+export const drawBox = (svg, w, h, { seed = 1, radius = 14, tail = 0, color = FRAME, fill = CARD, width = 1.7 } = {}) => {
     svg.replaceChildren(pen(svg).path(boxPath(w, h, Math.min(radius, h / 2), tail), {
         seed, stroke: color, strokeWidth: width, roughness: 1.1, bowing: 1.4, fill, fillStyle: 'solid'
     }))
 }
 
-export const makeButton = (label, onClick, { color = INK, seed = 3 } = {}) => {
+export const makeButton = (label, onClick, { color = FRAME, seed = 3 } = {}) => {
     const button = document.createElement('button')
     button.className = 'doodle-button'
     button.textContent = label

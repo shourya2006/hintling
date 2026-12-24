@@ -1,4 +1,4 @@
-import { drawBox, makeButton, newSvg, small, CORAL, GREEN, INK } from '../doodle/doodle.js'
+import { drawBox, makeButton, newSvg, small, CORAL, GREEN, QUIET, FRAME } from '../doodle/doodle.js'
 import { drawPicture, drawTick } from './picture.js'
 
 const make = (name, text = '', className = '') => {
@@ -83,11 +83,11 @@ export const createLearn = ({ onKnown, onOpen, onBack, onPractice }) => {
 
             const row = makeRow()
             options.forEach((val, j) => {
-                const button = makeButton(val, () => choose(val, row), { color: INK, seed: j + 3 })
+                const button = makeButton(val, () => choose(val, row), { color: FRAME, seed: j + 3 })
                 button.dataset.value = val
                 row.append(button)
             })
-            const unsure = makeButton("I don't know yet", () => choose(null, row), { color: '#b4bfbc', seed: 9 })
+            const unsure = makeButton("I don't know yet", () => choose(null, row), { color: QUIET, seed: 9 })
             unsure.dataset.value = ''
             row.append(unsure)
 

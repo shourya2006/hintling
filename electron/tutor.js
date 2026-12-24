@@ -13,10 +13,22 @@ const readSettings = () => {
     }
 }
 
-const askHint = async ({ code, problem, language, result }, known) => {
-    const { url, code: appCode = '' } = readSettings()
+const findUrl = () => process.env.TUTOR_URL || readSettings().url || 'http://127.0.0.1:8787'
+
+// the name of the AI service, or null when the server or its key is missing
+const findService = async () => {
     try {
-        const res = await fetch(process.env.TUTOR_URL || url || 'http://127.0.0.1:8787', {
+        const res = await fetch(findUrl(), { signal: AbortSignal.timeout(4000) })
+        return res.ok ? (await res.json()).service : null
+    } catch (err) {
+        return null
+    }
+}
+
+const askHint = async ({ code, problem, language, result }, known) => {
+    const { code: appCode = '' } = readSettings()
+    try {
+        const res = await fetch(findUrl(), {
             method: 'POST',
             headers: { 'content-type': 'application/json', 'x-app-code': appCode },
             body: JSON.stringify({ code, problem, language, result, known }),
@@ -32,4 +44,4 @@ const askHint = async ({ code, problem, language, result }, known) => {
     }
 }
 
-module.exports = { askHint }
+module.exports = { askHint, findService }

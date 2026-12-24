@@ -25,14 +25,14 @@ const editDistance = (a, b) => {
 const reader = createReader(path.join(__dirname, '../dist/native/reader'))
 after(() => reader.stop())
 
-samples.forEach(({ name, app, title, want }) => {
+samples.forEach(({ name, app, title, want, least = 0.97 }) => {
     test(name, async () => {
         const picture = path.join(__dirname, 'screens', `${name}.png`)
         const { code, ...rest } = want
         const { code: gotCode, kind, spots, ...gotRest } = await reader.look(`picture ${picture}`, { app, title, frame: { x: 100, y: 50, w: 1280, h: 800 } })
         assert.strictEqual(gotCode.split('\n').length, code.split('\n').length)
         const right = 1 - editDistance(gotCode, code) / code.length
-        assert.ok(right >= 0.97, `${Math.round(right * 100)}% right\n${gotCode}`)
+        assert.ok(right >= least, `${Math.round(right * 100)}% right\n${gotCode}`)
         assert.deepStrictEqual(gotRest, rest)
 
         // every line of code has a place on the screen, each one lower than the last

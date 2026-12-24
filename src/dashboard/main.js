@@ -1,12 +1,15 @@
-import { makeButton, newSvg, pen, small, CORAL, INK } from '../doodle/doodle.js'
+import { makeButton, newSvg, pen, small, CORAL, FRAME } from '../doodle/doodle.js'
 import { drawMap } from './map.js'
 import { createLearn } from './learn.js'
 import { createPractice } from './practice.js'
+import { startTheme } from './theme.js'
+import { createHistory } from './history.js'
 
 const views = {
     map: document.getElementById('map-view'),
     learn: document.getElementById('learn-view'),
-    practice: document.getElementById('practice-view')
+    practice: document.getElementById('practice-view'),
+    history: document.getElementById('history-view')
 }
 const tabs = [...document.querySelectorAll('.tab')]
 
@@ -31,6 +34,13 @@ const learn = createLearn({
 
 const practice = createPractice({ onLearn: (id) => openLesson(id, false) })
 
+const history = createHistory({
+    onOpen: (title) => {
+        showView('practice')
+        practice.openByTitle(title)
+    }
+})
+
 const drawNext = () => {
     const [title, text, row] = document.querySelector('.next').children
     const topic = state.topics.find((ele) => ele.id === chosen) || state.next
@@ -50,12 +60,12 @@ const drawNext = () => {
 
     const { id, name, ready } = topic
     const teach = (label) => makeButton(label, () => openLesson(id, false), { color: CORAL })
-    const test = makeButton('Not sure, test me', () => openLesson(id, true), { color: INK, seed: 8 })
+    const test = makeButton('Not sure, test me', () => openLesson(id, true), { color: FRAME, seed: 8 })
 
     if (state.known.includes(id)) {
         title.textContent = `You know ${small(name)}`
         text.textContent = 'Want to check it, or see it again?'
-        row.append(teach('Show me again'), test, makeButton('I forgot this', () => toggle(id, false), { color: INK, seed: 6 }))
+        row.append(teach('Show me again'), test, makeButton('I forgot this', () => toggle(id, false), { color: FRAME, seed: 6 }))
         return id
     }
 
@@ -68,7 +78,7 @@ const drawNext = () => {
     } else {
         text.textContent = "You're ready for it."
     }
-    row.append(teach(chosen ? "I don't, teach me" : 'Teach me'), test, makeButton('I know this', () => toggle(id, true), { color: INK, seed: 6 }))
+    row.append(teach(chosen ? "I don't, teach me" : 'Teach me'), test, makeButton('I know this', () => toggle(id, true), { color: FRAME, seed: 6 }))
     return id
 }
 
@@ -114,6 +124,9 @@ const showView = (name) => {
     if (view === 'practice') {
         practice.start()
     }
+    if (view === 'history') {
+        history.load()
+    }
 }
 
 tabs.forEach((tab) => tab.addEventListener('click', () => showView(tab.dataset.view)))
@@ -126,6 +139,7 @@ window.dash.onHint(() => {
 
 const start = async () => {
     state = await window.dash.getState()
+    startTheme(state.theme)
     await document.fonts.ready
     showView(location.hash.slice(1))
     render()

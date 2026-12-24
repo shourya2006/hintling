@@ -22,10 +22,10 @@ const marked = StateField.define({
 })
 
 const colors = HighlightStyle.define([
-    { tag: tags.keyword, color: '#c2412a' },
-    { tag: [tags.string, tags.number, tags.bool, tags.null], color: '#1b7f61' },
-    { tag: tags.comment, color: '#7b8986' },
-    { tag: tags.definition(tags.function(tags.variableName)), color: '#1d2b28', fontWeight: '700' }
+    { tag: tags.keyword, color: 'var(--bad)' },
+    { tag: [tags.string, tags.number, tags.bool, tags.null], color: 'var(--good)' },
+    { tag: tags.comment, color: 'var(--quiet)' },
+    { tag: tags.definition(tags.function(tags.variableName)), color: 'var(--ink)', fontWeight: '700' }
 ])
 
 export const createEditor = (parent, { onChange, onRun, onScroll }) => {

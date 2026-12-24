@@ -1,4 +1,4 @@
-const { callGemini } = require('./gemini')
+const { callAi } = require('./ai')
 const { topics } = require('../engine/topics')
 const { checkHint, findUsed } = require('../engine/checkHint')
 
@@ -92,7 +92,7 @@ const makeHint = async (body) => {
         if (i > 0 && Date.now() - start > 9000) {
             break
         }
-        const { text, error } = await callGemini({ system: SYSTEM, input: buildInput(data, reason), schema: SCHEMA })
+        const { text, error } = await callAi({ system: SYSTEM, input: buildInput(data, reason), schema: SCHEMA })
         if (error) {
             return { status: error === 'limit' ? 429 : 502, json: { error } }
         }

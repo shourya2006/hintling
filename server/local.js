@@ -2,14 +2,25 @@
 const http = require('http')
 const fs = require('fs')
 const path = require('path')
+const { parseEnv } = require('util')
 const { handle } = require('./handler')
+const { findService } = require('./ai')
 
 const FILE = path.join(__dirname, '.env')
-// read again until there is a key, so it can be added while the server is running
+// read every time, so a new key works without starting the server again
 const loadKey = () => {
-    if (!process.env.GEMINI_API_KEY && fs.existsSync(FILE)) {
-        process.loadEnvFile(FILE)
+    if (!fs.existsSync(FILE)) {
+        return
     }
+    const saved = parseEnv(fs.readFileSync(FILE, 'utf-8'))
+    const names = ['AI_KEY', 'AI_SERVICE', 'GEMINI_API_KEY']
+    names.forEach((name) => {
+        if (saved[name]) {
+            process.env[name] = saved[name]
+        } else {
+            delete process.env[name]
+        }
+    })
 }
 loadKey()
 process.env.LOCAL_ONLY = 'yes'
@@ -46,7 +57,6 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, '127.0.0.1', () => {
     console.log(`AI server is ready on this Mac (port ${PORT}).`)
-    if (!process.env.GEMINI_API_KEY) {
-        console.log('There is no Gemini key yet. Add one with: npm run key')
-    }
+    const service = findService()
+    console.log(service ? `Using ${service.name}.` : 'There is no AI key yet. Add one with: npm run key')
 })

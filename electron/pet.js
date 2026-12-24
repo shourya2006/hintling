@@ -41,7 +41,8 @@ const sayHello = () => {
 }
 
 const sendCursor = () => {
-    if (!isAlive() || !win.isVisible()) {
+    // a check moves its own cursor, so the real one must not disturb it
+    if (process.env.PET_CHECK || !isAlive() || !win.isVisible()) {
         return
     }
     const cursor = screen.getCursorScreenPoint()

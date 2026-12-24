@@ -77,53 +77,119 @@ const fixIndent = (lines) => {
     return lines.map((line) => ' '.repeat(Math.round(depth(line) / size) * size) + line.trimStart())
 }
 
-const findCode = (words) => {
+// what is known about where the code sits: the first line, the step between lines and the left edge
+const frameFromNumbers = (words) => {
     const numbers = findLineNumbers(words)
     if (!numbers) {
         return null
     }
-
-    const step = findStep(numbers)
-    const first = numbers[0]
-    const last = numbers[numbers.length - 1]
     const alone = numbers.filter((ele) => ele.rest === '')
-    const edge = Math.max(...(alone.length ? alone.map((ele) => ele.x + ele.w) : numbers.map((ele) => ele.x)))
+    return {
+        numbers,
+        first: numbers[0],
+        last: numbers[numbers.length - 1].n,
+        step: findStep(numbers),
+        edge: Math.max(...(alone.length ? alone.map((ele) => ele.x + ele.w) : numbers.map((ele) => ele.x)))
+    }
+}
 
+const STARTS = /^(class|def|for|while|if|elif|else|return|import|from|const|let|var|function|public|private|int|bool|void|vector|using|print|console|auto|string)\b|^#include|^[}\])]/
+const looksLikeCode = (text) => STARTS.test(text) && (/[=()[\]{};:<>]/.test(text) || /^(class|import|from|using|return) /.test(text))
+
+// many editors have line numbers that are too faint to read. But every letter of code
+// has the same width, and the lines sit at equal steps, so the code can be found by that
+const frameFromRows = (words) => {
+    const size = (word) => word.w / word.text.length
+    const lst = words.filter((word) => word.text.length >= 4 && word.h < word.w)
+    const starts = lst.filter((word) => looksLikeCode(word.text) && word.text.length >= 6)
+
+    let best = []
+    starts.forEach((a) => {
+        const same = (word) => Math.abs(size(word) - size(a)) < size(a) * (word.text.length < 9 ? 0.14 : 0.06)
+        const left = Math.min(...starts.filter((word) => same(word) && Math.abs(word.x - a.x) < size(a) * 40).map((word) => word.x))
+        const column = lst.filter((word) => same(word) && word.x >= left - size(a)).sort((x, y) => x.y - y.y)
+
+        // go up and down from this line, as long as the gaps stay small
+        const curr = [a]
+        const grow = (words) => words.forEach((word) => {
+            const last = curr[curr.length - 1]
+            if (Math.abs(word.y - last.y) < a.h * 5) {
+                curr.push(word)
+            }
+        })
+        grow(column.filter((word) => word.y > a.y))
+        curr.reverse()
+        grow(column.filter((word) => word.y < a.y).reverse())
+        if (curr.length > best.length) {
+            best = curr
+        }
+    })
+    if (best.filter((word) => looksLikeCode(word.text)).length < 2) {
+        return null
+    }
+
+    const rows = best.map((word) => ({ ...word, mid: word.y + word.h / 2 })).sort((a, b) => a.mid - b.mid)
+    const tall = middle(rows.map((word) => word.h))
+    const gaps = []
+    for (let i = 1; i < rows.length; i++) {
+        const gap = rows[i].mid - rows[i - 1].mid
+        if (gap > tall * 0.8) {
+            gaps.push(gap)
+        }
+    }
+    if (gaps.length === 0) {
+        return null
+    }
+
+    // blank lines make some gaps longer, so start with the smallest and then average over all rows
+    const small = Math.min(...gaps)
+    const usual = middle(gaps.filter((gap) => gap < small * 1.4))
+    const height = rows[rows.length - 1].mid - rows[0].mid
+    const step = height / Math.round(height / usual)
+    const first = rows[0]
+    return {
+        numbers: [],
+        first: { n: 1, y: first.mid - tall / 2, h: tall, x: first.x },
+        last: 1 + Math.round(height / step),
+        step,
+        edge: Math.min(...rows.map((word) => word.x)) - size(first) * 0.8,
+        right: Math.max(...rows.map((word) => word.x + word.w))
+    }
+}
+
+const readFrame = (words, frame) => {
+    const { numbers, first, last, step, edge } = frame
     const rows = {}
     const add = (n, piece) => {
         rows[n] = rows[n] || []
         rows[n].push(piece)
     }
 
-    const collect = () => {
-        numbers.forEach((ele) => {
-            if (ele.rest !== '') {
-                add(ele.n, { text: ele.rest, right: ele.x + ele.w, w: 0 })
-            }
-        })
-        words.forEach((word) => {
-            const isNumber = numbers.some((ele) => ele.x === word.x && ele.y === word.y)
-            if (word.x < edge - 2 || isNumber) {
-                return
-            }
-            const exact = (word.y + word.h / 2 - first.y - first.h / 2) / step
-            const n = first.n + Math.round(exact)
-            const inside = n >= first.n && n <= last.n
-            const nearby = n >= 1 && n >= first.n - 3 && n <= last.n + 3 && Math.abs(exact - Math.round(exact)) < 0.2
-            if (inside || nearby) {
-                add(n, word)
-            }
-        })
-    }
-
-    collect()
+    numbers.forEach((ele) => {
+        if (ele.rest !== '') {
+            add(ele.n, { text: ele.rest, right: ele.x + ele.w, w: 0 })
+        }
+    })
+    words.forEach((word) => {
+        const isNumber = numbers.some((ele) => ele.x === word.x && ele.y === word.y)
+        if (word.x < edge - 2 || isNumber || word.h > step * 1.9) {
+            return
+        }
+        const exact = (word.y + word.h / 2 - first.y - first.h / 2) / step
+        const n = first.n + Math.round(exact)
+        const inside = n >= first.n && n <= last
+        const nearby = n >= 1 && n >= first.n - 3 && n <= last + 3 && Math.abs(exact - Math.round(exact)) < 0.2
+        if (inside || nearby) {
+            add(n, word)
+        }
+    })
     if (Object.keys(rows).length === 0) {
         return null
     }
 
     // a number such as 1 is easy to miss, so include the lines touching the block
     let from = first.n
-    let to = last.n
+    let to = last
     while (rows[from - 1]) from--
     while (rows[to + 1]) to++
 
@@ -162,31 +228,50 @@ const findCode = (words) => {
         const end = row.length ? Math.max(...row.map((ele) => ele.x + ele.w)) : left
         spots.push({ x: start, y: first.y + (n - first.n) * step, w: end - start, h: first.h })
     }
-    return { from, lines: repair(fixIndent(lines)), spots }
+    return { from, lines: repair(fixIndent(lines)), spots, y: spots[0].y, step }
+}
+
+const sizeOf = (found) => (found ? found.lines.join('').replace(/\s/g, '').length : 0)
+
+const findFrame = (words) => {
+    const x = frameFromNumbers(words)
+    const y = frameFromRows(words)
+    if (!x || !y) {
+        return x || y
+    }
+    return sizeOf(readFrame(words, x)) >= sizeOf(readFrame(words, y)) * 0.9 ? x : y
+}
+
+const findCode = (words) => {
+    const frame = findFrame(words)
+    return frame ? readFrame(words, frame) : null
 }
 
 // the part of the picture that holds the code, with a little room around it
 const findCodeArea = ({ words, width, height }) => {
-    const numbers = findLineNumbers(words)
-    if (!numbers) {
+    const frame = findFrame(words)
+    if (!frame) {
         return null
     }
-    const step = findStep(numbers)
-    const x = Math.max(0, Math.min(...numbers.map((ele) => ele.x)) - step)
-    const y = Math.max(0, numbers[0].y - step * 3.5)
-    const bottom = Math.min(height, numbers[numbers.length - 1].y + step * 4.5)
-    return { x, y, w: width - x, h: bottom - y }
+    const { numbers, first, last, step, edge, right } = frame
+    const left = numbers.length ? Math.min(...numbers.map((ele) => ele.x)) - step : edge - step * 2.5
+    const x = Math.max(0, left)
+    const y = Math.max(0, first.y - step * 3.5)
+    const bottom = Math.min(height, first.y + (last - first.n) * step + step * 4.5)
+    const end = right ? Math.min(width, right + step * 6) : width
+    return { x, y, w: end - x, h: bottom - y }
 }
 
 const joinReadings = (far, close) => {
     if (!far || !close) {
         return far || close
     }
-    const size = (ele) => ele.lines.join('').replace(/\s/g, '').length
-
     // the zoomed reading is better, unless it lost part of the code
-    const [main, other] = size(close) >= size(far) * 0.95 ? [close, far] : [far, close]
-    const lines = main.lines.map((line, i) => pickLine(line, other.lines[main.from + i - other.from]))
+    const [main, other] = sizeOf(close) >= sizeOf(far) * 0.95 ? [close, far] : [far, close]
+
+    // match the lines by their place on the page, because the numbers can start differently
+    const shift = Math.round((main.y - other.y) / main.step)
+    const lines = main.lines.map((line, i) => pickLine(line, other.lines[i + shift]))
     return { ...main, lines }
 }
 

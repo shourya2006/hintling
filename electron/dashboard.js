@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell } = require('electron')
+const { app, BrowserWindow, nativeTheme, shell } = require('electron')
 const path = require('path')
 const { page } = require('./files')
 const { problems } = require('../engine/problems')
@@ -13,8 +13,9 @@ const { hidePointer } = require('./pointer')
 let win = null
 
 const getState = () => {
-    const { known, code } = readData()
+    const { known, code, theme } = readData()
     return {
+        theme,
         known,
         code,
         next: nextTopic(known),
@@ -28,6 +29,11 @@ const send = (name, data) => {
     if (win && !win.isDestroyed()) {
         win.webContents.send(name, data)
     }
+}
+
+const isDark = () => {
+    const { theme } = readData()
+    return theme ? theme === 'dark' : nativeTheme.shouldUseDarkColors
 }
 
 const openDashboard = (view = 'map', quiet = false) => {
@@ -45,7 +51,8 @@ const openDashboard = (view = 'map', quiet = false) => {
         minHeight: 640,
         titleBarStyle: 'hiddenInset',
         trafficLightPosition: { x: 18, y: 20 },
-        backgroundColor: '#ffffff',
+        // the right colour from the start, so it never flashes white
+        backgroundColor: isDark() ? '#18211f' : '#ffffff',
         show: false,
         webPreferences: { preload: path.join(__dirname, 'preload/dashboard.js') }
     })
@@ -70,7 +77,7 @@ const openDashboard = (view = 'map', quiet = false) => {
 
 const getSolution = (id) => {
     const problem = problems.find((ele) => ele.id === id)
-    return problem ? pickSolution(problem, readData().known) : null
+    return problem ? { ...pickSolution(problem, readData().known), title: problem.title } : null
 }
 
 // the hint for a line in our own editor

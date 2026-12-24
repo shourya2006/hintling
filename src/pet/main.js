@@ -25,33 +25,67 @@ setInterval(() => {
 }, 380)
 
 let hideTimer = null
+let last = null
+let peeking = false
 const close = () => {
     clearTimeout(hideTimer)
+    peeking = false
     bubble.classList.remove('open')
 }
 
-const say = (text, buttons = []) => {
+const say = (text, buttons = [], quiet = false) => {
     clearTimeout(hideTimer)
     if (!text) return close()
 
+    peeking = quiet
     line.textContent = text
     choices.replaceChildren(...buttons.map(([label, action], i) => makeButton(label, () => {
         close()
+        // an answered question should not come back with its buttons
+        if (last) {
+            last = { ...last, buttons: [] }
+        }
         window.pet.choose(action)
     }, { seed: i + 4, color: i === 0 ? CORAL : undefined })))
     bubble.classList.add('open')
     redraw()
+    if (quiet) {
+        return
+    }
     character.speak(text)
     hideTimer = setTimeout(close, buttons.length ? 12000 : 4000 + text.length * 60)
 }
 
 document.fonts.ready.then(redraw)
 
+// ---------- hovering shows the last thing it said ----------
+let peekTimer = null
+
+const startPeek = () => {
+    clearTimeout(peekTimer)
+    peekTimer = setTimeout(() => {
+        if (!isOpen()) {
+            const { text, buttons } = last || { text: 'Nothing yet. Click me if you need something.', buttons: [] }
+            say(text, buttons, true)
+        }
+    }, 350)
+}
+
+const stopPeek = () => {
+    clearTimeout(peekTimer)
+    peekTimer = setTimeout(() => {
+        if (peeking) {
+            close()
+        }
+    }, 450)
+}
+
 const touch = createTouch({
     character,
     still,
     onClick: () => {
-        if (isOpen() && choices.children.length) {
+        clearTimeout(peekTimer)
+        if (isOpen() && !peeking && choices.children.length) {
             return close()
         }
         say('What do you need?', [['Look at my code', 'look'], ['Open dashboard', 'dashboard']])
@@ -61,16 +95,37 @@ window.touch = touch
 
 window.pet.onMood(({ mood, text, buttons }) => {
     touch.setMood(mood)
+    // "Let me look..." is not worth repeating
+    if (text && mood !== 'reading') {
+        last = { text, buttons }
+    }
     say(text, buttons)
 })
 
 window.pet.onCursor(({ dx, dy }) => {
     character.lookAt(dx / 420, dy / 420)
     touch.onCursor(Math.hypot(dx, dy))
+    // in case the cursor left too fast for the page to notice
+    if (Math.hypot(dx, dy) > 330) {
+        setTouch(false)
+    }
 })
 
 // ---------- touching the pet ----------
 let touchable = false
+
+const setTouch = (on) => {
+    if (on === touchable) {
+        return
+    }
+    touchable = on
+    window.pet.setTouchable(on)
+    if (on) {
+        startPeek()
+    } else {
+        stopPeek()
+    }
+}
 
 const isOnPet = (e) => {
     const box = canvas.getBoundingClientRect()
@@ -89,10 +144,7 @@ window.addEventListener('mousemove', (e) => {
     if (isOnPet(e) && !isOnBubble(e)) {
         touch.onMove(e)
     }
-    const on = isOnPet(e) || isOnBubble(e)
-    if (on === touchable) return
-    touchable = on
-    window.pet.setTouchable(on)
+    setTouch(isOnPet(e) || isOnBubble(e))
 })
 
 window.addEventListener('mousedown', (e) => {

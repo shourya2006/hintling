@@ -87,7 +87,26 @@ const vscode = ({ file, code, terminal = '', start }) => `<body style="margin:0;
 const chrome = 'com.google.Chrome'
 const code = 'com.microsoft.VSCode'
 
+// real LeetCode, cut down to the code side. Its line numbers are too faint to read
+const REAL = `class Solution:
+    def twoSum(self, nums, target):
+        for i in range(len(nums)):
+            for j in range(len(nums)):
+                if nums[i] + nums[j] == target:
+                    return [i, j]`
+
+// a narrow window wraps the long line and cuts off the ends
+const NARROW = `class Solution:
+    def twoSum(self, nums, targ
+        for i in range(len(nums
+            for j in range(len(
+                if nums[i] + nu
+                target:
+                    return [i,`
+
 module.exports = [
+    { name: 'real-wide', app: 'company.thebrowser.dia', title: 'Two Sum - LeetCode', least: 0.96, want: { place: 'LeetCode', problem: 'Two Sum', language: 'Python', result: null, contest: false, code: REAL } },
+    { name: 'real-narrow', app: 'company.thebrowser.dia', title: 'Two Sum - LeetCode', least: 0.93, want: { place: 'LeetCode', problem: 'Two Sum', language: 'Python', result: null, contest: false, code: NARROW } },
     { name: 'leetcode-dark', app: chrome, title: 'Two Sum - LeetCode', html: browser({ url: 'leetcode.com/problems/two-sum/', heading: '1. Two Sum', code: TWO_SUM, result: 'Wrong Answer', dark: true }), want: { place: 'LeetCode', problem: 'Two Sum', language: 'Python', result: 'wrong answer', contest: false, code: TWO_SUM } },
     { name: 'leetcode-light', app: 'com.apple.Safari', title: 'Coin Change - LeetCode', html: browser({ url: 'leetcode.com/problems/coin-change/', heading: '322. Coin Change', code: COINS, result: 'Accepted' }), want: { place: 'LeetCode', problem: 'Coin Change', language: 'Python', result: 'accepted', contest: false, code: COINS } },
     { name: 'leetcode-contest', app: chrome, title: 'Two Sum - LeetCode', html: browser({ url: 'leetcode.com/contest/weekly-contest-1/problems/two-sum/', heading: 'Two Sum', code: TWO_SUM, dark: true }), want: { place: 'LeetCode', problem: 'Two Sum', language: 'Python', result: null, contest: true, code: TWO_SUM } },

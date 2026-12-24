@@ -6,6 +6,14 @@
     --green: #2fae88;
     --coral: #e8573a;
     --paper: #ffffff;
+    --faint: #b4bfbc;
+    --line: #dfe5e3;
+    --frame: #1d2b28;
+    --card: #ffffff;
+    --good: #1b7f61;
+    --bad: #c2412a;
+    --marked: #fdeae5;
+    --code-quiet: #46544f;
 }
 
 body {

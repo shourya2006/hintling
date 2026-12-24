@@ -4,7 +4,7 @@ const { giveHint, describe, findInnerLoop } = require('../engine/hint')
 const { findApp, findSite } = require('../engine/editors')
 const { setKnown } = require('../engine/roadmap')
 
-const SLOW = 'def twoSum(nums, target):\n    for i in range(len(nums)):\n        for j in range(i + 1, len(nums)):\n            pass'
+const SLOW = 'def twoSum(nums, target):\n    for i in range(len(nums)):\n        for j in range(i + 1, len(nums)):\n            if nums[i] + nums[j] == target and i != j:\n                return [i, j]'
 
 test('finds the loop inside another loop, not two loops side by side', () => {
     assert.strictEqual(findInnerLoop(SLOW), 2)

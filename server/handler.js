@@ -1,5 +1,6 @@
 const { timingSafeEqual, createHash } = require('crypto')
 const { makeHint } = require('./hint')
+const { findService } = require('./ai')
 
 const PER_MINUTE = 6
 const PER_DAY = 80
@@ -27,6 +28,11 @@ const hasCode = (given) => {
 }
 
 const handle = async ({ method, headers, who, body }) => {
+    // lets the app name the service before any code is sent
+    if (method === 'GET') {
+        const service = findService()
+        return { status: 200, json: { service: service ? service.name : null } }
+    }
     if (method !== 'POST') return { status: 405, json: { error: 'post-only' } }
     // the app never sends an origin, so this can only be a web page
     if (headers.origin) return { status: 403, json: { error: 'no-web-pages' } }

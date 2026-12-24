@@ -6,6 +6,7 @@ const path = require('path')
 const { openDashboard } = require('./dashboard')
 const { cornerSpot, showMood } = require('./pet')
 const { pointAt, hidePointer } = require('./pointer')
+const { record, getHistory } = require('./history')
 
 const wait = (ms) => new Promise((res) => setTimeout(res, ms))
 
@@ -64,6 +65,34 @@ const run = async (pet, reader) => {
         }
         ans.strokingMakesItHappy = await inPet(`character.mood === 'happy'`)
         await save(pet, 'pet-stroke')
+        // hovering repeats the last message with its buttons, and leaving hides it
+        const bubble = () => inPet(`document.getElementById('bubble').classList.contains('open') ? document.querySelector('#bubble p').textContent + '|' + document.querySelectorAll('#choices button').length : 'closed'`)
+        showMood('asking', 'Want a little nudge?', [['Yes, help me', 'close'], ['Not now', 'close']])
+        await wait(200)
+        await inPet(`document.querySelector('#bubble').classList.remove('open')`)
+        mouse('mouseMove', 5, 5)
+        await wait(600)
+        const away = await bubble()
+        mouse('mouseMove')
+        await wait(600)
+        ans.hover = [away, await bubble()]
+        mouse('mouseMove', 5, 5)
+        await wait(700)
+        ans.hover.push(await bubble())
+        // leaving too fast: no mouse event, only the cursor's place, sent again and again
+        mouse('mouseMove')
+        await wait(600)
+        ans.hover.push(await bubble())
+        for (let i = 0; i < 25; i++) {
+            pet.webContents.send('pet:cursor', { dx: -900, dy: -400 })
+            await wait(33)
+        }
+        ans.hover.push(await bubble())
+        mouse('mouseMove')
+        await wait(600)
+        ans.hover.push(await bubble())
+        await save(pet, 'pet-hover')
+        mouse('mouseMove', 5, 5)
         ans.inCorner = JSON.stringify(pet.getPosition()) === JSON.stringify(Object.values(cornerSpot()))
     }
 
@@ -98,6 +127,20 @@ const run = async (pet, reader) => {
         await wait(500)
         ans.pointerGoneAfterTyping = !pointer.isVisible()
 
+        // the same pages in dark mode, and the choice has to be remembered
+        await js(`document.getElementById('theme').click()`)
+        await wait(150)
+        const theme = await js('document.documentElement.dataset.theme')
+        ans.themeSaved = (await js('window.dash.getState()')).theme === theme
+        await js(`document.documentElement.dataset.theme = 'dark'`)
+        await save(dash, 'dark-practice')
+        await js(`document.querySelector('[data-view="map"]').click()`)
+        await save(dash, 'dark-map')
+        await js(`openLesson('window', false)`)
+        await wait(200)
+        await save(dash, 'dark-learn')
+        await js(`document.querySelector('[data-view="practice"]').click()`)
+
         ans.wrong = await tryCode('def has_pair(nums, target):\n    return False')
         ans.right = await tryCode(slow)
         if (process.env.TUTOR_URL) {
@@ -112,6 +155,7 @@ const run = async (pet, reader) => {
         ans.endless = await tryCode('def has_pair(nums, target):\n    while True:\n        pass')
         ans.stoppedAfter = Date.now() - start
         ans.afterRestart = await tryCode(slow)
+        await checkHistory(dash, js)
     }
 
     // someone who does not know a topic, and someone who is not sure
@@ -156,6 +200,31 @@ const run = async (pet, reader) => {
         await wait(150)
         await save(dash, 'learn-tree')
         await press('← Map')
+    }
+
+    // what really happened in this check, plus a few made-up questions
+    const checkHistory = async (dash, js) => {
+        const [first] = getHistory()
+        ans.historyFromPractice = `${first.name}: ${first.outcome}, ${first.hints.length} hints`
+        const two = { place: 'LeetCode', problem: 'Two Sum' }
+        record({ ...two, type: 'hint', text: 'What happens here when both loops are standing on the same number?' })
+        record({ ...two, type: 'hint', text: 'If the outer loop picks index zero, what value does the inner loop start checking from?', from: 'ai' })
+        await wait(5)
+        record({ ...two, type: 'solved' })
+        record({ place: 'Practice', problem: 'Fewest coins', type: 'answer' })
+        record({ place: 'LeetCode', problem: 'Valid Parentheses', type: 'solved' })
+        record({ place: 'LeetCode', problem: 'Coin Change', type: 'hint', text: 'Suppose the last coin you use is 3. What smaller amount is left to make?' })
+
+        await js(`document.querySelector('[data-view="history"]').click()`)
+        await wait(400)
+        await js(`document.documentElement.dataset.theme = 'light'`)
+        await save(dash, 'history-light')
+        await js(`document.documentElement.dataset.theme = 'dark'`)
+        await save(dash, 'history-dark')
+        await js(`[...document.querySelectorAll('.entry button')].find((ele) => ele.textContent.trim() === 'I solved it').click()`)
+        await wait(300)
+        ans.markedSolved = getHistory().find((ele) => ele.name === 'Coin Change').outcome
+        ans.keepsNoCode = !fs.readFileSync(path.join(folder, 'history.json'), 'utf-8').includes('range(')
     }
 
     // the cursor and the underline must not touch any line of code

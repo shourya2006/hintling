@@ -1,4 +1,4 @@
-import { pen, newSvg, INK, GREEN, CORAL, QUIET } from '../doodle/doodle.js'
+import { pen, newSvg, FRAME, GREEN, CORAL, QUIET, LINE } from '../doodle/doodle.js'
 
 const LETTER = 7.7
 
@@ -36,7 +36,7 @@ export const drawMap = (svg, { topics, known, focus, onToggle, onOpen }) => {
         const middle = (start + x2 - 14) / 2
         lines.append(draw.path(`M ${start} ${y1} C ${middle} ${y1} ${middle} ${y2} ${x2 - 14} ${y2}`, {
             seed: i + 1, roughness: 0.9, strokeWidth: state || isNext ? 1.7 : 1,
-            stroke: isNext ? CORAL : state ? GREEN : '#dfe5e3'
+            stroke: isNext ? CORAL : state ? GREEN : LINE
         }))
     }
 
@@ -53,7 +53,7 @@ export const drawMap = (svg, { topics, known, focus, onToggle, onOpen }) => {
         node.append(make('rect', { x: x - 14, y: y - 20, width: wide + 48, height: 40, fill: 'transparent' }))
         node.append(draw.circle(x, y, 19, {
             seed: i + 5, roughness: 1.1, strokeWidth: 1.6,
-            stroke: isKnown ? GREEN : isNext ? CORAL : topic.ready ? INK : QUIET,
+            stroke: isKnown ? GREEN : isNext ? CORAL : topic.ready ? FRAME : QUIET,
             ...(isKnown ? { fill: GREEN, fillStyle: 'zigzag', hachureGap: 3, fillWeight: 1.5 } : {})
         }))
         if (isNext) {
