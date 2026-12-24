@@ -1,6 +1,7 @@
 // decides whether something the AI wrote may be shown
 const { topics } = require('./topics')
 const { findSyntax } = require('./syntax')
+const { dropNotes } = require('./repair')
 
 const WORDS = {
     sorting: /\bsort(ed|ing)?\b/i,
@@ -38,7 +39,12 @@ const findUsed = (code) => Object.keys(USED).filter((id) => USED[id].test(code))
 
 // every line number becomes "this line", because the pet points at the line anyway
 const NUMBERS = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty'
-const LINE = new RegExp(`\\b(l)ine (\\d+|${NUMBERS})\\b`, 'gi')
+const LINE = new RegExp(`\\b(on )?(?:(?:your|the|this|that) )?line (?:\\d+|${NUMBERS})\\b`, 'gi')
+
+const toThisLine = (all, on = '') => {
+    const text = `${on.toLowerCase()}this line`
+    return /^[A-Z]/.test(all) ? text[0].toUpperCase() + text.slice(1) : text
+}
 
 const clean = (text) => (typeof text === 'string' ? text : '')
     .trim()
@@ -46,8 +52,8 @@ const clean = (text) => (typeof text === 'string' ? text : '')
     .replace(/[\u2010-\u2015\u2212]/g, '-')
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u00a0\u202f]/g, ' ')
-    .replace(/\bon line (\d+)\b/gi, 'on this line')
-    .replace(LINE, (all, letter) => (letter === 'L' ? 'This line' : 'this line'))
+    .replace(/\blines \d+(,? ?(and|to|-) ?\d+)?\b/g, 'these lines')
+    .replace(LINE, toThisLine)
 
 const cleanCode = (text) => (typeof text === 'string' ? text : '').replace(/^```\w*\n|\n?```\s*$/g, '').replace(/\t/g, '    ').replace(/^\s*\n|\s+$/g, '')
 
@@ -72,8 +78,8 @@ const checkPath = ({ full: raw, steps }, { known, code }) => {
         why: clean(ele.why),
         line: Number.isInteger(ele.line) && ele.line >= 1 && ele.line <= code.split('\n').length && code.trim() !== '' ? ele.line - 1 : -1
     })).filter((ele) => ele.say !== '' && ele.code !== '')
-        // coding sites bring the names of types along, so that is nothing to learn
-        .filter((ele) => !/^(\s*from typing import .*\n?)+$/.test(ele.code))
+        // coding sites bring the names of types and a note along, so those are nothing to learn
+        .filter((ele) => dropNotes(ele.code).split('\n').some((line) => !/^\s*(#.*|from typing import .*)?$/.test(line)))
 
     if (full === '') return fail('The finished code was missing.')
     if (lst.length === 0) return fail('There were no steps.')
@@ -98,7 +104,7 @@ const checkPath = ({ full: raw, steps }, { known, code }) => {
 
     // nothing may be missing between their code and the finished one
     const own = code.split('\n').map(squeeze)
-    const lost = full.split('\n').find((line) => !isEmpty(line) && !/^\s*(#|\/\/|import |from |class |def |#include|using |public|private)/.test(line) && !own.includes(squeeze(line)) && !pieces.includes(squeeze(line)))
+    const lost = dropNotes(full).split('\n').find((line) => !isEmpty(line) && !/^\s*(#|\/\/|import |from |class |def |#include|using |public|private)/.test(line) && !own.includes(squeeze(line)) && !pieces.includes(squeeze(line)))
     if (lost) return fail(`No step wrote this line: ${lost.trim()}`)
 
     return { ok: true, full, steps: lst }

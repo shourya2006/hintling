@@ -420,6 +420,7 @@ const run = async (pet, reader) => {
         await wait(200)
         watcher.stop()
         ans.watching = states
+        ans.diary = fs.existsSync(path.join(folder, 'watch.log'))
     }
 
     // closed windows must never crash the app

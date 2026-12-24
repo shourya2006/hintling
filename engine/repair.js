@@ -34,6 +34,37 @@ const fixArrows = (text) => text
     .replace(/(?<!\b(?:if|while|for|switch) ?)(\([\w, ]*\)) {2,}(?=[!\w({\['"`])/g, '$1 => ')
     .replace(/^(\s*(?:const|let|var) \w+ = (?:async )?\([^()]*\))$/, '$1 => {')
 
+// the three quotes around a note are so small that they are read as dots, or not at all
+const isQuotes = (line) => line.trim() === '' || /^\s*[."'`…][."'`…\s]*$/.test(line)
+const isProse = (line) => /^\s*[A-Z][\w']*,?( [\w',/-]+){3,}[.!]?$/.test(line)
+
+const fixNotes = (lines) => {
+    const ans = [...lines]
+    for (let i = 1; i < ans.length; i++) {
+        if (!isProse(ans[i])) {
+            continue
+        }
+        let end = i
+        while (end + 1 < ans.length && isProse(ans[end + 1])) {
+            end++
+        }
+        const space = ' '.repeat(depth(ans[i]))
+        if (isQuotes(ans[i - 1]) && end + 1 < ans.length && isQuotes(ans[end + 1])) {
+            ans[i - 1] = `${space}"""`
+            ans[end + 1] = `${space}"""`
+        } else if (!/["']{3}/.test(ans.slice(0, i).join('\n'))) {
+            for (let j = i; j <= end; j++) {
+                ans[j] = `${space}# ${ans[j].trim()}`
+            }
+        }
+        i = end + 1
+    }
+    return ans
+}
+
+// a note is not code. Its lines stay, but empty, so the places do not change
+const dropNotes = (code) => code.replace(/("""|''')[^]*?(\1|$)/g, (note) => note.replace(/[^\n]/g, ''))
+
 // [ and ] are often read as l or I
 const fixBrackets = (line) => {
     let text = line
@@ -83,7 +114,10 @@ const repair = (lines) => {
     const ans = lines.map((line) => (isScript ? fixArrows(line) : line).replace(/[•●]/g, '')).map((line) => fixBrackets(fixSpaces(fixLetters(line))))
     const isPython = ans.some((line) => /^\s*(def|elif)\b/.test(line))
     const hasBraces = ans.some((line) => /\{\s*$/.test(line))
-    return hasBraces && !isPython ? addBraces(ans) : ans
+    if (isPython) {
+        return fixNotes(ans)
+    }
+    return hasBraces ? addBraces(ans) : ans
 }
 
 // two readings of the same line: keep the one whose brackets make more sense
@@ -105,4 +139,4 @@ const pickLine = (close, far) => {
     return score(far) > score(close) ? far : close
 }
 
-module.exports = { repair, pickLine, depth }
+module.exports = { repair, pickLine, depth, dropNotes }

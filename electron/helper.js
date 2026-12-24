@@ -353,7 +353,7 @@ const answerQuestion = async (seen, show, question) => {
     }
     curr.talk.push({ question, answer: text })
     record({ type: 'hint', place: seen.place, problem: seen.problem, text, question, from: 'ai', goal: findGoal(seen) })
-    present(seen, show, { text, code, line, buttons: isGuided ? [['Back to my step', 'step']] : [['Guide me', 'guide']] })
+    present(seen, show, { title: seen.problem ? `About ${seen.problem}` : '', text, code, line, buttons: isGuided ? [['Back to my step', 'step']] : [['Guide me', 'guide']] })
 }
 
 const showAgain = () => {

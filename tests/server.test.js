@@ -107,7 +107,7 @@ test('after it is accepted: steps to a faster way, "it is fast", or the missing 
 test('looks if a step is done', async () => {
     const step = { title: STEP.title, say: STEP.say, code: STEP.code }
     que.push(reply({ now: 'x', state: 'missing', say: 'On line 2 it still begins at `0`.', line: 2 }))
-    assert.deepStrictEqual((await ask({ type: 'check', step })).json, { state: 'missing', text: 'on this line it still begins at 0.', line: 1 })
+    assert.deepStrictEqual((await ask({ type: 'check', step })).json, { state: 'missing', text: 'On this line it still begins at 0.', line: 1 })
     assert.match(seen[0].body.input, /The step they are on: Start with a real number[^]*best = nums\[0\]/)
     que.push(reply({ now: 'x', state: 'done', say: 'ignored', line: 0 }))
     assert.deepStrictEqual((await ask({ type: 'check', step })).json, { state: 'done', text: '', line: -1 })
@@ -135,6 +135,8 @@ test('answers a question, also without any code', async () => {
 test('the text is cleaned before it is shown', () => {
     assert.strictEqual(clean('Look at line 3, and use `nums[0]`.'), 'Look at this line, and use nums[0].')
     assert.strictEqual(clean('Line nine is slow.'), 'This line is slow.')
+    // what the person saw: "Your this line has plain text"
+    assert.strictEqual(clean('Your line 4 has text. On line 2 and in lines 5 and 6 it is fine.'), 'This line has text. On this line and in these lines it is fine.')
     const { text, code } = checkAnswer({ answer: 'A short one. '.repeat(60), code: '\n    a\n', line: 99 }, { code: CODE })
     assert.ok(text.length <= 420 && text.endsWith('.'))
     assert.strictEqual(code, '    a')
@@ -142,6 +144,14 @@ test('the text is cleaned before it is shown', () => {
     assert.ok(isAboutSymbols('A hidden \u2022 makes the find call syntactically wrong - erase it and the callback will work.'))
     assert.ok(isAboutSymbols('the stray \u2022 stops JavaScript from parsing it. Remove that character.'))
     assert.ok(!isAboutSymbols('Count each character once, and keep the extra one.'))
+})
+
+test('a step that only writes a note is left out', () => {
+    const note = '    """\n    Do not return anything.\n    """'
+    const full = FULL.replace('    best = nums[0]', `${note}\n    best = nums[0]`)
+    const { ok, steps } = checkPath({ full, steps: [{ ...STEP, title: 'Add a note', code: note }, { ...STEP, title: 'Comment', code: '    # the biggest' }, STEP] }, { known: ['arrays'], code: CODE })
+    assert.ok(ok)
+    assert.deepStrictEqual(steps.map((ele) => ele.title), [STEP.title])
 })
 
 test('using something in your own code counts as knowing it', () => {

@@ -10,7 +10,6 @@ const { readData } = require('./profile')
 const { hidePointer } = require('./pointer')
 
 let win = null
-let inUse = false
 
 const getState = () => {
     const { known, code, theme } = readData()
@@ -38,7 +37,6 @@ const isDark = () => {
 
 const openDashboard = (view = 'map', quiet = false) => {
     hidePointer()
-    inUse = true
     if (win && !win.isDestroyed()) {
         win.show()
         win.focus()
@@ -70,13 +68,8 @@ const openDashboard = (view = 'map', quiet = false) => {
     // the cursor points at a place on the screen, so it is wrong once the window moves
     const events = ['move', 'resize', 'blur', 'minimize', 'hide', 'closed']
     events.forEach((event) => win.on(event, hidePointer))
-    // clicking the pet must not make it forget that they are working in here
-    win.on('focus', () => {
-        inUse = true
-    })
     win.on('closed', () => {
         win = null
-        inUse = false
         app.setActivationPolicy('accessory')
     })
     return win
@@ -117,10 +110,6 @@ const toScreen = (spot) => {
 
 const isOpen = () => win !== null && !win.isDestroyed()
 const isFocused = () => isOpen() && win.isFocused()
-const isInUse = () => isOpen() && inUse && win.isVisible() && !win.isMinimized()
-const leave = () => {
-    // a check runs beside whatever the person is doing
-    inUse = inUse && Boolean(process.env.PET_CHECK)
-}
+const isShown = () => isOpen() && win.isVisible() && !win.isMinimized()
 
-module.exports = { openDashboard, getState, getSolution, getLesson, openVideo, toScreen, send, isFocused, isInUse, leave }
+module.exports = { openDashboard, getState, getSolution, getLesson, openVideo, toScreen, send, isFocused, isShown }

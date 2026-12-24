@@ -252,7 +252,9 @@ Thread.detachNewThread {
         case "peek": runNow(peek)
         case "zoom": zoom(rest.split(separator: " ").compactMap { Double($0) })
         case "picture": readPicture(rest)
-        case "front": send(["type": "app-behind", "app": findFrontApp()?.bundleIdentifier ?? ""])
+        case "front":
+            let app = findFrontApp()
+            send(["type": "app-behind", "app": app?.bundleIdentifier ?? "", "own": app?.processIdentifier == owner])
         case "back": giveBack()
         case "warm": warmUp()
         case "allowed": send(["type": "allowed", "allowed": CGPreflightScreenCaptureAccess()])

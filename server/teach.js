@@ -35,7 +35,7 @@ This is a good step, for a student whose code finds the biggest number but start
 Rules:
 - Only use topics the student knows. Never name another one.
 - Write the idea itself in plain code. No ready-made trick that hides it, such as lru_cache, itertools or a one-line answer, because the student would learn nothing.
-- Do not make steps for imports, comments or things that are already fine.
+- Never ask for a comment or a note, and do not make steps for imports or things that are already fine.
 ${WORDING}`
 
 const FASTER = `Their code was accepted, and now they want a faster way. They may be in the middle of writing it.

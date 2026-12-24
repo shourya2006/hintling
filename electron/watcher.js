@@ -31,11 +31,11 @@ const createWatcher = (reader, { showOn, check: checkAim }, { onState, isTyping,
     const pages = new Set()
 
     // the menu always says why it is watching or not
-    const setActive = (state, reason) => {
+    const setActive = (state, reason, app = '') => {
         if (state !== active || reason !== why) {
             active = state
             why = reason
-            onState({ isActive: state, why: reason })
+            onState({ isActive: state, why: reason, app })
         }
     }
 
@@ -100,7 +100,7 @@ const createWatcher = (reader, { showOn, check: checkAim }, { onState, isTyping,
         }
         if (!isCoding(front)) {
             stuck = 0
-            return setActive(false, 'Not watching: no code editor or coding site in front')
+            return setActive(false, 'Not watching: no code editor or coding site in front', front.app)
         }
         if (agreed !== true) {
             setActive(false, 'Not watching: waiting for your yes')
@@ -138,7 +138,8 @@ const createWatcher = (reader, { showOn, check: checkAim }, { onState, isTyping,
             latest = { ...seen, title: front.title }
             checkAim(seen)
         }
-        if (latest) {
+        // nothing may pop up while they write a question
+        if (latest && !isTyping()) {
             const event = watch.feed(latest, Date.now())
             const guided = isGuided(latest)
             const isLoud = event !== null && LOUD.includes(event.type)
@@ -153,8 +154,7 @@ const createWatcher = (reader, { showOn, check: checkAim }, { onState, isTyping,
     }
 
     const timer = setInterval(async () => {
-        // nothing may pop up while they write a question
-        if (busy || isTyping()) {
+        if (busy) {
             return
         }
         busy = true

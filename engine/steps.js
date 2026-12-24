@@ -1,6 +1,6 @@
 // a way to the answer in small steps. Every step says what to do and why (say), exactly what to
 // write (how), and at last the lines themselves (code) with the reason they work (why)
-const { depth } = require('./repair')
+const { depth, dropNotes } = require('./repair')
 const { findProblem, hasStarted } = require('./hint')
 const { pickSolution } = require('./solution')
 
@@ -55,7 +55,7 @@ const toShape = (line) => {
 
 // how far in a line is, counted from the function around it. That only matters in Python
 const readLines = (code) => {
-    const lines = code.split('\n')
+    const lines = dropNotes(code).split('\n')
     const start = lines.find((line) => /^\s*def \w+/.test(line))
     const base = start === undefined ? null : depth(start)
     return lines.map((line) => ({ shape: toShape(line), depth: base === null || line.trim() === '' ? null : depth(line) - base }))
@@ -105,7 +105,7 @@ const findNext = (code, { parts }, start = 0) => {
 // everything they wrote belongs to this way. The last line may still be unfinished
 const isOnTrack = (code, { parts }) => {
     const all = parts.flat()
-    const lines = code.split('\n')
+    const lines = dropNotes(code).split('\n')
     const own = readLines(code).filter((ele, i) => hasStarted(lines[i]))
     let from = 0
     return own.every((line, i) => {

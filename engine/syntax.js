@@ -1,3 +1,5 @@
+const { dropNotes } = require('./repair')
+
 // words and signs from another language. These are certain, so no AI is needed.
 // text says what is wrong and what to do, easy shows how it looks
 const PYTHON = [
@@ -50,7 +52,7 @@ const clean = (line, rules) => line.replace(/"[^"]*"|'[^']*'/g, '""').replace(ru
 
 const findSyntax = (code) => {
     const rules = findRules(code)
-    const lines = code.split('\n').map((line) => clean(line, rules))
+    const lines = (rules === PYTHON ? dropNotes(code) : code).split('\n').map((line) => clean(line, rules))
     const ans = []
 
     lines.forEach((text, line) => {

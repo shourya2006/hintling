@@ -10,6 +10,7 @@ const { createAim } = require('./aim')
 const dashboard = require('./dashboard')
 const profile = require('./profile')
 const history = require('./history')
+const { addLine } = require('./log')
 const { goDeeper, skip, goAnyway, showAgain, follow, isGuided, getLesson, offerFaster, startFaster, stopFaster, answerAi } = require('./helper')
 const { findApp } = require('../engine/editors')
 
@@ -40,7 +41,8 @@ const buildMenu = () => Menu.buildFromTemplate([
     { label: 'Quit', role: 'quit' }
 ])
 
-const showState = ({ isActive }) => {
+const showState = ({ isActive, why, app: front }) => {
+    addLine(`${why}${front ? ` (${front})` : ''}`)
     tray.setTitle(isActive ? '{ • }' : '{ }')
     tray.setContextMenu(buildMenu())
 }
@@ -75,7 +77,6 @@ const onApp = ({ app: bundle }) => {
         return
     }
     hidePointer()
-    dashboard.leave()
     const { kind, name } = findApp(bundle)
     if (kind !== 'editor' || visited.has(name)) {
         return
@@ -105,9 +106,18 @@ const onRun = ({ title, code, passed, total, fails, error, spot }) => {
     }
 }
 
+// asked every time, because the dashboard can still be open behind the editor.
+// A check runs beside whatever the person is doing, so there it only counts that it is open
+const isInDashboard = async () => {
+    if (!dashboard.isShown()) {
+        return false
+    }
+    return process.env.PET_CHECK ? true : (await reader.ask('front')).own === true
+}
+
 // the code may have changed since the last time, so it is always read again first
-const start = (action, text = '') => {
-    if (dashboard.isInUse()) {
+const start = async (action, text = '') => {
+    if (await isInDashboard()) {
         return dashboard.send('dash:look', { action, text })
     }
     look(action, text)

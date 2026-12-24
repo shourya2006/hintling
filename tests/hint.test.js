@@ -93,3 +93,26 @@ test('arrows that the picture lost are put back', () => {
     assert.deepStrictEqual(repair(['    def next(self, nums: List[int]) > None:', '    if (a) > b:']), ['    def next(self, nums: List[int]) -> None:', '    if (a) > b:'])
     assert.deepStrictEqual(repair(['def f(x):', '    y = 1 •']), ['def f(x):', '    y = 1 '])
 })
+
+// LeetCode puts a note into some answers. Its quotes were read as dots, and the AI blamed the person
+test('a note between three quotes is read as a note, and is not their code', () => {
+    const { repair } = require('../engine/repair')
+    const { hasStarted, findPart, findMistakes } = require('../engine/hint')
+    const frame = ['class Solution:', '    def nextPermutation(self, nums: list[int]) > None:']
+    const note = '        Do not return anything, modify nums in-place instead.'
+    const quotes = '        """'
+    const want = [frame[0], frame[1].replace(') >', ') ->'), quotes, note, quotes]
+    ;[['        . ..', '        ....'], ['', ''], [quotes, quotes], ["        ''", '        "" "']].forEach(([a, b]) => {
+        assert.deepStrictEqual(repair([...frame, a, note, b]), want)
+    })
+    assert.strictEqual(repair(['def f(x):', '    Return the biggest of them.', '    y = 1'])[1], '    # Return the biggest of them.')
+    const code = want.join('\n')
+    assert.ok(!hasStarted(code))
+    assert.ok(hasStarted(`${code}\n        n = len(nums)`))
+    assert.deepStrictEqual(findPart(`${code}\n        n = len(nums)`, 6), { line: 5, isNext: true })
+    assert.strictEqual(findPart(code, 3), null)
+    assert.deepStrictEqual(findMistakes(code.replace('Do not', 'Write true && false, do not')), [])
+    // normal lines stay as they are
+    const plain = ['def f(x):', '    ans = Counter(x)', '    return ans']
+    assert.deepStrictEqual(repair(plain), plain)
+})

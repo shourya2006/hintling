@@ -1,5 +1,5 @@
 const { problems } = require('./problems')
-const { depth } = require('./repair')
+const { depth, dropNotes } = require('./repair')
 const { findSyntax } = require('./syntax')
 
 const isLoop = (line) => /^\s*(for|while)\b/.test(line)
@@ -41,7 +41,7 @@ const hasStarted = (code) => {
             /^(class|def|import|from|using|public:|private:|#include|pass\b)/.test(text) ||
             /^[\w<>[\]:&*, ]+\(.*\)\s*(->.*)?[:{]?\s*$/.test(text) && /[{:]$/.test(text) && !/^(if|elif|else|for|while|return|switch)\b/.test(text)
     }
-    return code.split('\n').some((line) => !isFrame(line))
+    return dropNotes(code).split('\n').some((line) => !isFrame(line))
 }
 
 // mistakes that can be seen without running the code. Single symbols are never judged,
@@ -93,7 +93,7 @@ const findMistakes = (code) => {
 
 // the part of the code the person is working on: their line, or the last one before an empty line
 const findPart = (code, focus) => {
-    const lines = code.split('\n')
+    const lines = dropNotes(code).split('\n')
     if (focus === null || focus === undefined || focus < 0) {
         return null
     }
