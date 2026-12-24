@@ -1,4 +1,9 @@
-<p align="center"><img src="brand/logo-full.png" width="420" alt="Hintling"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/logo-full-dark.png">
+    <img src="brand/logo-full.png" width="420" alt="Hintling">
+  </picture>
+</p>
 
 Hintling is a small furry pet that sits in the corner of your Mac and helps you learn data structures and algorithms. It asks questions instead of giving answers, and it only uses topics you already know.
 
