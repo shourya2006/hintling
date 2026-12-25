@@ -146,6 +146,15 @@ test('the text is cleaned before it is shown', () => {
     assert.ok(!isAboutSymbols('Count each character once, and keep the extra one.'))
 })
 
+test('the AI knows if the code is exact or was read from a picture', async () => {
+    que.push(plan(), plan({}, { ...STEP, say: 'An extra symbol makes this line wrong.' }))
+    await ask()
+    assert.match(seen[0].body.system_instruction, /read from a picture/)
+    assert.strictEqual((await ask({ isExact: true })).status, 200)
+    assert.match(seen[1].body.system_instruction, /exact code of the student/)
+    assert.doesNotMatch(seen[1].body.system_instruction, /read from a picture/)
+})
+
 test('a step that only writes a note is left out', () => {
     const note = '    """\n    Do not return anything.\n    """'
     const full = FULL.replace('    best = nums[0]', `${note}\n    best = nums[0]`)

@@ -9,7 +9,8 @@ Hintling is a small furry pet that sits in the corner of your Mac and helps you 
 
 ## What it does
 
-- **Works beside your own editor.** It reads the code in front of you, such as LeetCode in a browser, and points at a line with its own cursor.
+- **Works beside your own editor.** It reads the code in front of you and points at a line with its own cursor.
+- **Knows your exact code on LeetCode.** A small browser extension gives it every symbol, so it never misreads one there. In every other editor it reads a picture of the window.
 - **Teaches in steps.** Each step says what to do and why, with small real numbers. If you are stuck, it says exactly what to write. If you are still stuck, it shows the code for that one part and why it works.
 - **Follows you.** It sees when a step is written and opens the next one. "I did it" checks a step, and it is fine to write it in your own way.
 - **Answers questions.** Click the pet and type anything, such as "why a set?".
@@ -30,7 +31,15 @@ npm install
 npm start
 ```
 
-Reading your editor needs Screen Recording permission. The reading happens on your Mac, and pictures are never saved.
+Reading other editors needs Screen Recording permission. The reading happens on your Mac, and pictures are never saved.
+
+### LeetCode extension (optional, for Chrome, Dia, Brave, Edge and Arc)
+
+1. Click `{ }` in the menu bar and choose **Connect LeetCode in your browser...**. A folder opens.
+2. Open `chrome://extensions` in your browser and turn on **Developer mode**.
+3. Drag the folder onto that page, and load LeetCode again.
+
+It only runs on leetcode.com, changes nothing there, and only talks to Hintling on your own Mac. In a contest it never sends your code. LeetCode does not need Screen Recording permission this way.
 
 ### AI steps and answers (optional)
 
@@ -48,6 +57,7 @@ Without a key, the steps for the five practice problems still work, and other qu
 | `electron/` | The Mac app: windows, menu, the pet's cursor |
 | `src/` | The 3D pet, the dashboard and the hand-drawn style |
 | `engine/` | Topics, lessons, problems, steps, and turning a screen into code |
+| `extension/` | The browser extension that reads LeetCode's own editor |
 | `native/` | A Swift helper that reads text from the window in front |
 | `server/` | The only code that talks to the AI |
 | `tests/` | Run with `npm test` |

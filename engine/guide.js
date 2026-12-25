@@ -14,14 +14,14 @@ const TIMES = {
 }
 
 // 0 says what to do, 1 says exactly what to write, 2 shows the code
-const createGuide = (path, { code = '', goal = null }, now) => {
+const createGuide = (path, { code = '', goal = null, isExact = false }, now) => {
     const { steps, from } = path
     const curr = { at: 0, level: 0, code: code || '', before: code || '', shownAt: now, changedAt: now, checked: code || '', checkedAt: -Infinity, tip: null }
 
     const goTo = (at, time) => {
         Object.assign(curr, { at, level: 0, shownAt: time, before: curr.code, checked: curr.code, tip: null })
     }
-    goTo(findNext(curr.code, path), now)
+    goTo(findNext(curr.code, path, 0, isExact), now)
 
     const getStep = () => steps[curr.at] || null
     const getLater = () => steps.slice(curr.at + 1).map((ele) => ele.title)
@@ -43,7 +43,7 @@ const createGuide = (path, { code = '', goal = null }, now) => {
     }
 
     const update = (text, now) => {
-        if (!sameCode(text, curr.code)) {
+        if (!sameCode(text, curr.code, isExact)) {
             curr.changedAt = now
         }
         curr.code = text || ''
@@ -52,7 +52,7 @@ const createGuide = (path, { code = '', goal = null }, now) => {
     // true when they are further than before
     const catchUp = (text, now) => {
         update(text, now)
-        const at = findNext(curr.code, path, curr.at)
+        const at = findNext(curr.code, path, curr.at, isExact)
         if (at === curr.at) {
             return false
         }
@@ -76,7 +76,7 @@ const createGuide = (path, { code = '', goal = null }, now) => {
             return 'written'
         }
         const quiet = now - Math.max(curr.changedAt, curr.shownAt)
-        if (now - curr.changedAt >= TIMES.pause && !sameCode(curr.code, curr.checked) && now - curr.checkedAt >= TIMES.checkGap && getStep().code !== '') {
+        if (now - curr.changedAt >= TIMES.pause && !sameCode(curr.code, curr.checked, isExact) && now - curr.checkedAt >= TIMES.checkGap && getStep().code !== '') {
             curr.checked = curr.code
             curr.checkedAt = now
             return 'check'
@@ -91,7 +91,7 @@ const createGuide = (path, { code = '', goal = null }, now) => {
         curr.checked = text
     }
     // nothing was typed since this step began
-    const isUntouched = (text) => sameCode(text, curr.before)
+    const isUntouched = (text) => sameCode(text, curr.before, isExact)
 
     return { goal, from, start: code || '', getStep, getLater, getCard, getNumber: () => curr.at, isFinished, catchUp, next, goDeeper, feed, showTip, isUntouched, setChecked }
 }

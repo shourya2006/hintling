@@ -1,9 +1,12 @@
-const { app, Menu, Tray, globalShortcut, ipcMain, nativeImage } = require('electron')
+const { app, Menu, Tray, globalShortcut, ipcMain, nativeImage, screen } = require('electron')
 const path = require('path')
 const { registerScheme, serveFiles } = require('./files')
 const { createPet, showMood, showCard, stopTyping, setTouchable, setSize } = require('./pet')
 const { pointAt, hidePointer, closePointer } = require('./pointer')
 const { createReader } = require('./reader')
+const { createPage } = require('./page')
+const { createEyes } = require('./eyes')
+const { connectBrowser } = require('./connect')
 const { createLook, ACTIONS } = require('./look')
 const { createWatcher } = require('./watcher')
 const { createAim } = require('./aim')
@@ -19,6 +22,7 @@ const HELPER = path.join(__dirname, '../dist/native/reader').replace('app.asar',
 let pet = null
 let tray = null
 let reader = null
+let page = null
 let look = null
 let watcher = null
 let quitting = false
@@ -34,6 +38,7 @@ const buildMenu = () => Menu.buildFromTemplate([
     { label: 'Open dashboard', click: () => dashboard.openDashboard() },
     { label: 'Watch while I code', type: 'checkbox', checked: profile.readData().watch === true, click: ({ checked }) => setWatching(checked) },
     { label: (watcher && watcher.getWhy()) || 'Not watching yet', enabled: false },
+    { label: page && page.isConnected() ? 'LeetCode extension is connected' : 'Connect LeetCode in your browser...', enabled: !(page && page.isConnected()), click: connectBrowser },
     { label: 'Use the AI', type: 'checkbox', checked: profile.readData().ai === true, click: ({ checked }) => setAi(checked) },
     { type: 'separator' },
     { label: 'Pet size', submenu: SIZES.map(([label, value]) => ({ label, type: 'radio', checked: profile.readData().size === value, click: () => resizePet(value, true) })) },
@@ -98,7 +103,7 @@ const onRun = ({ title, code, passed, total, fails, error, spot }) => {
     hidePointer()
     if (passed === total) {
         history.record({ type: 'solved', place: 'Practice', problem: title })
-        offerFaster({ place: 'Practice', problem: title, language: 'Python', code, result: null }, sendCard)
+        offerFaster({ place: 'Practice', problem: title, language: 'Python', code, result: null, isExact: true }, sendCard)
     } else if (fails >= 3) {
         showMood('worried', "That's three tries. Want me to find out why?", [['Yes, guide me', 'guide'], ['Not now', 'close']])
     } else {
@@ -215,7 +220,7 @@ const listen = () => {
     ipcMain.on('dash:seen', (event, { id, action, text, code, focus, result }) => {
         const problem = dashboard.getState().problems.find((ele) => ele.id === id)
         if (problem && ACTIONS[action]) {
-            practice = { place: 'Practice', problem: problem.title, language: 'Python', code, focus, result }
+            practice = { place: 'Practice', problem: problem.title, language: 'Python', code, focus, result, isExact: true }
             ACTIONS[action](practice, sendCard, text)
         }
     })
@@ -255,11 +260,18 @@ app.whenReady().then(() => {
 
     reader = createReader(HELPER, onApp)
     reader.warmUp()
-    const aim = createAim(reader)
-    look = createLook(reader, aim, (seen) => watcher.onSeen(seen))
+    // a check must not take the place of the real app
+    page = createPage({
+        ...(process.env.PET_CHECK ? { port: 0 } : {}),
+        findScale: (place) => (place ? screen.getDisplayNearestPoint(place) : screen.getPrimaryDisplay()).scaleFactor,
+        onConnect: () => tray.setContextMenu(buildMenu())
+    })
+    const eyes = createEyes(reader, page)
+    const aim = createAim(eyes)
+    look = createLook(reader, eyes, aim, (seen) => watcher.onSeen(seen))
     setInterval(followPractice, 2500)
     // the dot in the menu bar shows that it is watching right now
-    watcher = createWatcher(reader, aim, { onState: showState, isTyping: () => typing })
+    watcher = createWatcher(reader, eyes, aim, { onState: showState, isTyping: () => typing })
     listen()
 
     tray = new Tray(nativeImage.createEmpty())
@@ -279,6 +291,9 @@ app.on('before-quit', () => {
     quitting = true
     if (reader) {
         reader.stop()
+    }
+    if (page) {
+        page.stop()
     }
 })
 app.on('will-quit', () => globalShortcut.unregisterAll())

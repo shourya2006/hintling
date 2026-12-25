@@ -66,7 +66,7 @@ const isEmpty = (line) => /^[{}\])();]*$/.test(squeeze(line))
 const findNew = (text, allowed) => Object.keys(WORDS).find((id) => !allowed.includes(id) && WORDS[id].test(text))
 
 // a way is only shown when its steps really build the finished code, with topics the person knows
-const checkPath = ({ full: raw, steps }, { known, code }) => {
+const checkPath = ({ full: raw, steps }, { known, code, isExact = false }) => {
     const fail = (reason) => ({ ok: false, reason })
     const full = cleanCode(raw)
     const allowed = [...known, ...findUsed(code)]
@@ -88,7 +88,7 @@ const checkPath = ({ full: raw, steps }, { known, code }) => {
         return fail('Something was too long. Use at most two short sentences.')
     }
 
-    if (lst.some((ele) => isAboutSymbols(`${ele.title} ${ele.say} ${ele.how} ${ele.why}`))) {
+    if (!isExact && lst.some((ele) => isAboutSymbols(`${ele.title} ${ele.say} ${ele.how} ${ele.why}`))) {
         return fail('It talked about an odd symbol, but that only comes from the picture. The student did not write it.')
     }
 
@@ -96,7 +96,7 @@ const checkPath = ({ full: raw, steps }, { known, code }) => {
     if (strange) {
         return fail(`It used "${topics.find((ele) => ele.id === strange).name}", which this person has not learned.`)
     }
-    if (findSyntax(full).length) return fail(`The finished code had wrong syntax. ${findSyntax(full)[0].text}`)
+    if (findSyntax(full, true).length) return fail(`The finished code had wrong syntax. ${findSyntax(full, true)[0].text}`)
 
     const all = full.split('\n').map(squeeze)
     const pieces = lst.flatMap((ele) => ele.code.split('\n')).map(squeeze).filter((line) => line !== '')

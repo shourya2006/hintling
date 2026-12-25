@@ -4,17 +4,10 @@ const { helpWith, checkStep, answerQuestion, askFirst, getLast } = require('./he
 
 const ACTIONS = { guide: helpWith, check: checkStep, ask: answerQuestion }
 
-const createLook = (reader, { showOn }, onSeen = () => {}) => {
+const createLook = (reader, eyes, { showOn }, onSeen = () => {}) => {
     let looking = false
     // apps we do not know, where they said that it is their code
     const allowed = new Set()
-
-    const read = async () => {
-        if (await reader.isAllowed()) {
-            return reader.look()
-        }
-        return { error: 'not-allowed' }
-    }
 
     return async (action = 'guide', question = '') => {
         if (looking) {
@@ -24,7 +17,7 @@ const createLook = (reader, { showOn }, onSeen = () => {}) => {
         showMood('reading', 'Let me look...')
 
         try {
-            const seen = await read()
+            const seen = await eyes.look()
             onSeen(seen)
             if (seen.contest) {
                 showMood('asleep', "This is a live contest, so I'm staying quiet.")

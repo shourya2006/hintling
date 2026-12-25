@@ -46,3 +46,15 @@ test('a missing colon only counts once there is something inside', () => {
     assert.match(found.text, /colon/)
     assert.strictEqual(found.line, 2)
 })
+
+test('one = in a question is only judged when the code is exact', () => {
+    const find = (line, isExact) => findSyntax(`def solve(nums, target):\n    ${line}`, isExact)
+    const bad = ['if x = 3:', 'while a[i] = b:', 'elif s[i] = "=":', 'if len(nums) = 0:']
+    bad.forEach((line) => {
+        assert.match(find(line, true)[0].text, /needs two of them/, line)
+        assert.deepStrictEqual(find(line, false), [], line)
+    })
+    const good = ['if x == 3:', 'if x <= 3 and y >= 2 and z != 1:', 'if max(nums, key=len) == 3:', 'if (n := 3) > 2:', 'while i < n: i += 1', 'if "a=b" in s:', 'x = 3 if a == b else 2', 'if s[i:j] == s: y = 2', 'if x == 1:  # a = b']
+    good.forEach((line) => assert.deepStrictEqual(find(line, true), [], line))
+    problems.forEach((ele) => ele.solutions.forEach(({ code }) => assert.deepStrictEqual(findSyntax(code, true), [], code)))
+})

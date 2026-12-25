@@ -16,7 +16,7 @@ const HELP = [['Yes, guide me', 'help'], ['Not now', 'refuse']]
 // while the steps are open, only these are worth saying besides the steps
 const LOUD = ['contest', 'accepted', 'failed', 'spotted', 'samples']
 
-const createWatcher = (reader, { showOn, check: checkAim }, { onState, isTyping, every = EVERY }) => {
+const createWatcher = (reader, eyes, { showOn, check: checkAim }, { onState, isTyping, every = EVERY }) => {
     const watch = createWatch()
     let busy = false
     let dirty = true
@@ -80,11 +80,51 @@ const createWatcher = (reader, { showOn, check: checkAim }, { onState, isTyping,
         }
     }
 
+    const askToWatch = () => {
+        setActive(false, 'Not watching: waiting for your yes')
+        if (!asked) {
+            asked = true
+            showMood('asking', 'Can I watch while you code here? I read it on this Mac, and only save question names, my hints and what you ask me.', [['Yes, watch', 'watchYes'], ['Only when I ask', 'watchNo']])
+        }
+    }
+
+    const speak = () => {
+        // nothing may pop up while they write a question
+        if (!latest || isTyping()) {
+            return
+        }
+        const event = watch.feed(latest, Date.now())
+        const guided = isGuided(latest)
+        const isLoud = event !== null && LOUD.includes(event.type)
+        if (event && (isLoud || !guided || event.type === 'changed')) {
+            act(event, latest)
+        }
+        // not awaited, because a check by the AI takes a while
+        if (guided && !isLoud && powerMonitor.getSystemIdleTime() < AWAY) {
+            follow(latest, showOn(latest))
+        }
+    }
+
     const check = async () => {
         const { watch: agreed } = readData()
         if (agreed === false) {
             return setActive(false, 'Not watching: turned off')
         }
+
+        // the page itself is exact, quick and needs no picture
+        const page = await eyes.readPage()
+        if (page && agreed !== true) {
+            return askToWatch()
+        }
+        if (page) {
+            stuck = 0
+            dirty = true
+            latest = page
+            setActive(true, 'Watching LeetCode, with your exact code')
+            checkAim(page)
+            return speak()
+        }
+
         const { allowed, error: noAnswer } = await reader.ask('allowed')
         if (noAnswer) {
             return onError(noAnswer)
@@ -103,12 +143,7 @@ const createWatcher = (reader, { showOn, check: checkAim }, { onState, isTyping,
             return setActive(false, 'Not watching: no code editor or coding site in front', front.app)
         }
         if (agreed !== true) {
-            setActive(false, 'Not watching: waiting for your yes')
-            if (!asked) {
-                asked = true
-                showMood('asking', 'Can I watch while you code here? I read it on this Mac, and only save question names, my hints and what you ask me.', [['Yes, watch', 'watchYes'], ['Only when I ask', 'watchNo']])
-            }
-            return
+            return askToWatch()
         }
 
         if (front.title !== lastTitle) {
@@ -138,19 +173,7 @@ const createWatcher = (reader, { showOn, check: checkAim }, { onState, isTyping,
             latest = { ...seen, title: front.title }
             checkAim(seen)
         }
-        // nothing may pop up while they write a question
-        if (latest && !isTyping()) {
-            const event = watch.feed(latest, Date.now())
-            const guided = isGuided(latest)
-            const isLoud = event !== null && LOUD.includes(event.type)
-            if (event && (isLoud || !guided || event.type === 'changed')) {
-                act(event, latest)
-            }
-            // not awaited, because a check by the AI takes a while
-            if (guided && !isLoud && powerMonitor.getSystemIdleTime() < AWAY) {
-                follow(latest, showOn(latest))
-            }
-        }
+        speak()
     }
 
     const timer = setInterval(async () => {
@@ -167,6 +190,7 @@ const createWatcher = (reader, { showOn, check: checkAim }, { onState, isTyping,
 
     const help = async () => {
         watch.accept(Date.now())
+        latest = (await eyes.readPage()) || latest
         if (!latest) {
             return
         }

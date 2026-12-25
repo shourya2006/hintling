@@ -129,3 +129,19 @@ test('the general way has no code to show and moves on by itself', () => {
     }
     assert.ok(guide.isFinished())
 })
+
+test('with exact code every symbol counts, with a picture only the letters do', () => {
+    const { sameCode } = require('../engine/hint')
+    assert.ok(sameCode('if a = b:', 'if a == b:'))
+    assert.ok(!sameCode('if a = b:', 'if a == b:', true))
+    assert.ok(sameCode('if a:  \n    b\n\n', 'if a:\n    b', true))
+    const path = createPath(SLOW)
+    const wrong = SLOW.code.replace('== target', '= target')
+    assert.strictEqual(findNext(wrong, path), 3)
+    assert.strictEqual(findNext(wrong, path, 0, true), 2)
+    // fixing one sign is something new
+    const guide = createGuide(path, { code: wrong, isExact: true }, 0)
+    assert.ok(guide.isUntouched(wrong))
+    assert.ok(!guide.isUntouched(SLOW.code))
+    assert.ok(guide.catchUp(SLOW.code, 1))
+})

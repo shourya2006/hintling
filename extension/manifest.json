@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "Hintling for LeetCode",
+  "version": "1.0",
+  "description": "Lets Hintling, the tutor pet on this Mac, read your LeetCode code exactly. It only talks to the app on your own computer.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxHZRObnpnGd/Y4v88boa8tQXkFEFsdtfkMxnicb67D6x8W47mIRSHtIYC9DNuL9jud+jeQm+zNAQC0mhyk0BrkcP75kMdPruzBYwW+6toc17IuNo9bVPcRNeXyBb0I1hnf6aX/5oJPJqIuZCdf+1IxZoFGTnsquWu7yT1elKZJpmizJLKNBUZpalmgejfuWHPSfCqRDYa+RFqOmroR604wqsp/2W9phbXhYfPKxj7tJpViQBefX1VhvPp7zOgT/42CKy/0R70Z9t4TAZZKsXPfsy+2461+vJvTXN2NbPR4MuNj963hL10K9aHxAWIG+zqMkJewq0vGTIwYcXZpH6WQIDAQAB",
+  "minimum_chrome_version": "111",
+  "icons": {
+    "128": "icon.png"
+  },
+  "host_permissions": [
+    "http://127.0.0.1:47811/*"
+  ],
+  "background": {
+    "service_worker": "send.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://leetcode.com/*"
+      ],
+      "js": [
+        "page.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://leetcode.com/*"
+      ],
+      "js": [
+        "bridge.js"
+      ],
+      "run_at": "document_start"
+    }
+  ]
+}

@@ -4,7 +4,7 @@ const { showCard } = require('./pet')
 const { pointAt, hidePointer } = require('./pointer')
 const { findSpot } = require('../engine/hint')
 
-const createAim = (reader) => {
+const createAim = (eyes) => {
     let turn = 0
     let target = null
 
@@ -15,7 +15,7 @@ const createAim = (reader) => {
         if (line === undefined || line === -1) {
             return hidePointer()
         }
-        const now = await reader.look()
+        const now = await eyes.look()
         if (curr !== turn) {
             return
         }

@@ -44,12 +44,12 @@ const hasStarted = (code) => {
     return dropNotes(code).split('\n').some((line) => !isFrame(line))
 }
 
-// mistakes that can be seen without running the code. Single symbols are never judged,
-// because a picture of code can be misread
-const findMistakes = (code) => {
+// mistakes that can be seen without running the code. Single symbols are only judged when the
+// code is exact, because a picture of it can be misread
+const findMistakes = (code, isExact = false) => {
     const lines = code.split('\n')
     // wrong syntax always comes first
-    const ans = findSyntax(code)
+    const ans = findSyntax(code, isExact)
 
     // both loops go over the same range, and the two places are then compared
     const findSamePlace = () => {
@@ -113,15 +113,16 @@ const findProblem = (name) => {
     return problems.find((ele) => clean(ele.like) === clean(name) || clean(ele.title) === clean(name)) || null
 }
 
-// two readings of the same screen can differ by a symbol, so only letters and numbers count
-const sameCode = (a, b) => {
-    const clean = (text) => (text || '').replace(/[^a-zA-Z0-9]/g, '')
+// two readings of the same screen can differ by a symbol, so only letters and numbers count.
+// Code that comes from the page itself is exact, and then every symbol does
+const sameCode = (a, b, isExact = false) => {
+    const clean = (text) => (text || '').replace(isExact ? /[^\S\n]+(?=\n|$)|\n(?=\s*(\n|$))/g : /[^a-zA-Z0-9]/g, '')
     return clean(a) === clean(b)
 }
 
-const findChange = (before, after) => {
+const findChange = (before, after, isExact = false) => {
     const a = before.split('\n')
-    return after.split('\n').findIndex((line, i) => line.trim() !== '' && !sameCode(line, a[i]))
+    return after.split('\n').findIndex((line, i) => line.trim() !== '' && !sameCode(line, a[i], isExact))
 }
 
 // where a line of older code is now, or -1 when it is gone

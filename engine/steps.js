@@ -31,9 +31,8 @@ const GENERAL = [
     }
 ].map((ele) => ({ ...ele, code: '', why: '', line: -1 }))
 
-// the same code with other names has the same shape, so names only count by the order they come in.
-// A picture of code can turn == into =, or lose a colon at the end
-const toShape = (line) => {
+// the same code with other names has the same shape, so names only count by the order they come in
+const toExactShape = (line) => {
     const names = []
     return line
         .replace(/(^|\s)#.*$/, '')
@@ -46,22 +45,23 @@ const toShape = (line) => {
             }
             return `$${names.indexOf(name)}`
         })
-        .replace(/==/g, '=')
         .replace(/["']/g, '"')
         .replace(/([a-z])\s+(?=[\w$])/gi, '$1_')
         .replace(/\s/g, '')
-        .replace(/[:;]+$/, '')
 }
+
+// a picture of code can turn == into =, or lose a colon at the end
+const toShape = (line) => toExactShape(line).replace(/==/g, '=').replace(/[:;]+$/, '')
 
 // how far in a line is, counted from the function around it. That only matters in Python
 const readLines = (code) => {
     const lines = dropNotes(code).split('\n')
     const start = lines.find((line) => /^\s*def \w+/.test(line))
     const base = start === undefined ? null : depth(start)
-    return lines.map((line) => ({ shape: toShape(line), depth: base === null || line.trim() === '' ? null : depth(line) - base }))
+    return lines.map((line) => ({ shape: toShape(line), exact: toExactShape(line), depth: base === null || line.trim() === '' ? null : depth(line) - base }))
 }
 
-const isSameLine = (a, b) => a.shape === b.shape && (a.depth === null || b.depth === null || a.depth === b.depth)
+const isSameLine = (a, b, isExact) => (isExact ? a.exact === b.exact : a.shape === b.shape) && (a.depth === null || b.depth === null || a.depth === b.depth)
 
 // steps are compared inside the whole code they come from, so it is known how far in they are
 const readSteps = (full, steps) => {
@@ -72,7 +72,7 @@ const readSteps = (full, steps) => {
     return steps.map(({ code }) => code.split('\n').filter((line) => toShape(line) !== '').map((line) => {
         const at = lines.findIndex((ele, i) => ele === line.trim() && !used.has(i))
         if (at === -1) {
-            return { shape: toShape(line), depth: null }
+            return { shape: toShape(line), exact: toExactShape(line), depth: null }
         }
         used.add(at)
         return read[at]
@@ -82,14 +82,14 @@ const readSteps = (full, steps) => {
 const createPath = ({ code: full = '', steps, from = 'written' }) => ({ steps, from, parts: readSteps(full, steps) })
 
 // the first step, from this one on, that is not in the code yet
-const findNext = (code, { parts }, start = 0) => {
+const findNext = (code, { parts }, start = 0, isExact = false) => {
     const lines = readLines(code || '')
     let from = 0
 
     for (let i = 0; i < parts.length; i++) {
         let curr = from
         const isWritten = parts[i].length > 0 && parts[i].every((part) => {
-            const found = lines.findIndex((line, j) => j >= curr && isSameLine(line, part))
+            const found = lines.findIndex((line, j) => j >= curr && isSameLine(line, part, isExact))
             curr = found + 1
             return found !== -1
         })
@@ -103,13 +103,13 @@ const findNext = (code, { parts }, start = 0) => {
 }
 
 // everything they wrote belongs to this way. The last line may still be unfinished
-const isOnTrack = (code, { parts }) => {
+const isOnTrack = (code, { parts }, isExact = false) => {
     const all = parts.flat()
     const lines = dropNotes(code).split('\n')
     const own = readLines(code).filter((ele, i) => hasStarted(lines[i]))
     let from = 0
     return own.every((line, i) => {
-        const found = all.findIndex((part, j) => j >= from && isSameLine(line, part))
+        const found = all.findIndex((part, j) => j >= from && isSameLine(line, part, isExact))
         from = found + 1
         // the start of a line that belongs here
         return found !== -1 || (i === own.length - 1 && all.some((part) => part.shape.startsWith(line.shape)))
@@ -119,7 +119,7 @@ const isOnTrack = (code, { parts }) => {
 const isBasic = (id) => ['complexity', 'arrays', 'strings'].includes(id)
 
 // the way written by hand for this problem, or null when their code goes another way
-const findWritten = ({ place, problem: name, code, language }, known, goal = null) => {
+const findWritten = ({ place, problem: name, code, language, isExact }, known, goal = null) => {
     const problem = findProblem(name)
     if (!problem || (language && language !== 'Python')) {
         return null
@@ -132,7 +132,7 @@ const findWritten = ({ place, problem: name, code, language }, known, goal = nul
     const started = hasStarted(code || '')
 
     if (goal === 'faster') {
-        const mine = ways.find((ele) => findNext(code, ele.path) === ele.steps.length && isOnTrack(code, ele.path))
+        const mine = ways.find((ele) => findNext(code, ele.path, 0, isExact) === ele.steps.length && isOnTrack(code, ele.path, isExact))
         if (!mine) {
             return null
         }
@@ -150,7 +150,7 @@ const findWritten = ({ place, problem: name, code, language }, known, goal = nul
         return missing ? { needs: learn ? learn.id : missing } : { path: ways[0].path }
     }
     // their own way comes first, even when a faster one exists
-    const mine = [best, ...ways].find((ele) => ele !== null && isOnTrack(code, ele.path))
+    const mine = [best, ...ways].find((ele) => ele !== null && isOnTrack(code, ele.path, isExact))
     return mine ? { path: mine.path } : null
 }
 

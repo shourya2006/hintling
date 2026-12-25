@@ -46,9 +46,10 @@ const createWatch = () => {
         }
 
         const code = seen.code || ''
-        const changed = code !== '' && !sameCode(code, curr.code)
+        const { isExact = false } = seen
+        const changed = code !== '' && !sameCode(code, curr.code, isExact)
         if (changed) {
-            curr.focus = findChange(curr.code, code)
+            curr.focus = findChange(curr.code, code, isExact)
             curr.code = code
             curr.changedAt = now
         }
@@ -90,14 +91,14 @@ const createWatch = () => {
 
         // something in the code itself, once they stop typing
         if (started && quiet >= TIMES.pause && sinceOffer >= TIMES.spotGap) {
-            const found = findMistakes(curr.code).find((ele) => !ele.isLate && !curr.told.has(ele.text))
+            const found = findMistakes(curr.code, isExact).find((ele) => !curr.told.has(ele.text))
             if (found) {
                 curr.told.add(found.text)
                 return offer('spotted', now, found)
             }
         }
         // the same failure can stay on the screen, so a changed code is the sign of a new try
-        if (curr.failedCode !== null && !sameCode(curr.failedCode, curr.code) && quiet >= TIMES.pause && sinceOffer >= TIMES.spotGap) {
+        if (curr.failedCode !== null && !sameCode(curr.failedCode, curr.code, isExact) && quiet >= TIMES.pause && sinceOffer >= TIMES.spotGap) {
             curr.failedCode = curr.code
             return offer('edited', now)
         }

@@ -45,7 +45,7 @@ const findWork = (seen) => {
     } else if (curr.failed === '') {
         curr.failed = code
     }
-    return curr.failed !== '' && sameCode(curr.failed, code) ? null : findPart(code, seen.focus)
+    return curr.failed !== '' && sameCode(curr.failed, code, seen.isExact) ? null : findPart(code, seen.focus)
 }
 
 // what the buttons under the bubble are about
@@ -141,7 +141,7 @@ const offerLesson = (id, seen, show) => {
 
 const startGuide = (seen, show, path, lead = '') => {
     const curr = getMemory(seen)
-    curr.guide = createGuide(path, { code: seen.code, goal: findGoal(seen) }, Date.now())
+    curr.guide = createGuide(path, { code: seen.code, goal: findGoal(seen), isExact: seen.isExact }, Date.now())
     goOn(seen, show, curr.guide.isFinished() ? 'Your code looks complete.' : lead)
 }
 
@@ -157,7 +157,7 @@ const findMistake = (seen) => {
     const curr = getMemory(seen)
     const work = findWork(seen)
     const isHere = (ele) => (work !== null && ele.line === work.line ? 0 : 1)
-    const all = findMistakes(seen.code || '')
+    const all = findMistakes(seen.code || '', seen.isExact)
     // once it is fixed, the same mistake may be told again
     curr.told = curr.told.filter((text) => all.some((ele) => ele.text === text || ele.easy === text))
     const { told } = curr
@@ -184,7 +184,7 @@ const finishFaster = (seen) => {
     const curr = getMemory(seen)
     curr.fast = seen.code
     curr.guide = null
-    if (sameCode(curr.passed, seen.code)) {
+    if (sameCode(curr.passed, seen.code, seen.isExact)) {
         curr.goal = null
         return showMood('happy', "I can't think of a faster way than this. Really nice work!")
     }
@@ -204,7 +204,7 @@ const makeGuide = async (seen, show) => {
         return offerLesson(written.needs, seen, show)
     }
     // code that is complete but fails needs a closer look than the written steps can give
-    const isComplete = written && createGuide(written.path, { code: seen.code }, 0).isFinished()
+    const isComplete = written && createGuide(written.path, { code: seen.code, isExact: seen.isExact }, 0).isFinished()
     if (written && !(isComplete && isFailure(seen.result))) {
         return startGuide(seen, show, written.path)
     }
@@ -245,7 +245,7 @@ const isFitting = (seen) => {
         return false
     }
     findWork(seen)
-    return curr.failed === '' || sameCode(guide.start, curr.failed)
+    return curr.failed === '' || sameCode(guide.start, curr.failed, seen.isExact)
 }
 
 const helpWith = async (seen, show) => {
@@ -403,7 +403,7 @@ const offerFaster = (seen, show) => {
     curr.passed = seen.code || ''
     curr.guide = null
 
-    if (curr.fast !== '' && sameCode(curr.fast, curr.passed)) {
+    if (curr.fast !== '' && sameCode(curr.fast, curr.passed, seen.isExact)) {
         curr.goal = null
         return showMood('happy', "Accepted, and it's the fast way now. Really nice work!")
     }

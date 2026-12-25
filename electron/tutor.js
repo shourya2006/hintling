@@ -57,9 +57,9 @@ const findService = async () => {
 }
 
 // type is path, check or ask
-const askTutor = async (type, { code, problem, language, result, known, goal, part, step, question, talk, isQuiet }) => {
+const askTutor = async (type, { code, problem, language, result, known, goal, part, step, question, talk, isQuiet, isExact }) => {
     try {
-        const { status, json } = await send('POST', { type, code: code || '', problem, language, result, known, goal, part, step, question, talk, isQuiet })
+        const { status, json } = await send('POST', { type, code: code || '', problem, language, result, known, goal, part, step, question, talk, isQuiet, isExact })
         return status === 200 ? json : { error: json.error }
     } catch (err) {
         return { error: 'offline' }

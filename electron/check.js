@@ -10,6 +10,7 @@ const { record, getHistory } = require('./history')
 const { readData, save: saveProfile } = require('./profile')
 const { createWatcher } = require('./watcher')
 const { createLook, ACTIONS } = require('./look')
+const { copyExtension } = require('./connect')
 
 const wait = (ms) => new Promise((res) => setTimeout(res, ms))
 
@@ -381,7 +382,7 @@ const run = async (pet, reader) => {
     const checkUnknownApp = async () => {
         const seen = { place: 'another app', site: null, kind: 'other', app: 'com.some.app', problem: null, language: 'JavaScript', code: 'const a = 1', result: null, focus: null, spots: [] }
         const cards = []
-        const look = createLook({ isAllowed: async () => true, look: async () => seen }, { showOn: () => (card) => cards.push(card.title) })
+        const look = createLook({}, { look: async () => seen }, { showOn: () => (card) => cards.push(card.title) })
         await look('guide')
         await wait(150)
         ans.unknownApp = [await inPet(`document.querySelector('#bubble .text').textContent`), cards.length]
@@ -396,13 +397,15 @@ const run = async (pet, reader) => {
         const seen = { place: 'LeetCode', site: 'LeetCode', kind: 'browser', problem: 'Two Sum', language: 'Python', code, result: null, focus: 2, contest: false, spots: [] }
         let front = { app: 'com.apple.finder', title: 'Desktop' }
         let isStuck = false
+        const eyes = { readPage: async () => fromPage, look: async () => fromPage }
+        let fromPage = null
         const fake = {
             ask: async (command) => (isStuck ? { error: 'stuck' } : { allowed: true, changed: false, ...(command === 'title' ? front : {}) }),
             look: async () => (isStuck ? { error: 'stuck' } : { ...seen, title: front.title })
         }
         const states = []
         saveProfile({ watch: true })
-        const watcher = createWatcher(fake, { showOn: () => () => {}, check: () => {} }, {
+        const watcher = createWatcher(fake, eyes, { showOn: () => () => {}, check: () => {} }, {
             every: 60, isTyping: () => false, onState: ({ isActive, why }) => states.push(`${isActive ? 'on' : 'off'}: ${why}`)
         })
         await wait(250)
@@ -418,8 +421,16 @@ const run = async (pet, reader) => {
         await wait(200)
         watcher.onSeen({ ...seen, title: 'Problem 1' })
         await wait(200)
+        // with the extension it does not matter what the window is called
+        front = { app: 'company.thebrowser.dia', title: 'Something' }
+        await wait(200)
+        fromPage = { ...seen, isExact: true, title: 'Two Sum - LeetCode' }
+        await wait(200)
+        fromPage = null
+        await wait(200)
         watcher.stop()
         ans.watching = states
+        ans.extensionFiles = fs.readdirSync(copyExtension(path.join(folder, 'extension'))).join(' ')
         ans.diary = fs.existsSync(path.join(folder, 'watch.log'))
     }
 

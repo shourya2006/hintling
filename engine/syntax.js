@@ -50,12 +50,24 @@ const findRules = (code) => {
 // what is inside quotes or a comment is not code
 const clean = (line, rules) => line.replace(/"[^"]*"|'[^']*'/g, '""').replace(rules === PYTHON ? /#.*$/ : /\/\/.*$/, '')
 
-const findSyntax = (code) => {
+const ONE_SIGN = ['One = puts a value into a name. To ask if two things are equal, Python needs two of them.', 'if a == b:']
+
+// one = in the question of an if or a while. Names inside brackets, such as max(x, key=len), are fine
+const hasOneSign = (text) => {
+    const found = text.replace(/\w\([^()]*\)/g, 'x').replace(/\[[^\]]*\]/g, '').match(/^\s*(?:if|elif|while)\b([^:]*)/)
+    return found !== null && /[^=!<>]=(?!=)/.test(found[1])
+}
+
+const findSyntax = (code, isExact = false) => {
     const rules = findRules(code)
     const lines = (rules === PYTHON ? dropNotes(code) : code).split('\n').map((line) => clean(line, rules))
     const ans = []
 
     lines.forEach((text, line) => {
+        if (isExact && rules === PYTHON && hasOneSign(text)) {
+            ans.push({ text: ONE_SIGN[0], easy: ONE_SIGN[1], line })
+            return
+        }
         const found = rules.find(([test]) => test.test(text))
         if (found) {
             ans.push({ text: found[1], easy: found[2], line })
